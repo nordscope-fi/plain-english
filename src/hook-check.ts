@@ -72,6 +72,7 @@ function modelCommand(agent: string, model?: string): { command: string; args: s
 }
 
 export function hookCheck(check: HookCheck): HookResult {
+  if (isJudge(check.io.env)) return { stdout: "", exitCode: 0 };
   if (check.channel === "chat") return chatCheck(check);
   const { channel, payload, profile, io, answered } = check;
   const event: HookEvent = check.event ?? "pre";
@@ -129,12 +130,13 @@ export function hookCheck(check: HookCheck): HookResult {
         ...(answered ? { answered } : {}),
       });
       if (verdict && !verdict.ok && verdict.reason && usableReason(verdict.reason, requestRuleSet)) {
+        const reason = `plain-english ${request.channel} check:\n${verdict.reason}\n\nFull ruleset: https://github.com/nordscope-fi/plain-english/blob/main/docs/writing-style.md`;
         decision = {
           ...decision,
           allow: event === "post",
           decision: event === "post" ? "allow" : requestRuleSet.failOn === "never" ? "ask" : "deny",
-          reason: verdict.reason,
-          advisory: verdict.reason,
+          reason,
+          advisory: reason,
         };
         break;
       }
