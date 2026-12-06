@@ -16,7 +16,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { extname, relative, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { resolveRuleSet } from "../src/rules.ts";
+import { loadDefault, resolveRuleSet } from "../src/rules.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const PLUGIN = resolve(ROOT, "integrations/claude-code-plugin");
@@ -735,7 +735,7 @@ describe("the text-only Claude directory edition", () => {
     expect(existsSync(directory)).toBe(true);
     const skill = readFileSync(resolve(directory, "skills/plain-english/SKILL.md"), "utf8");
     expect(skill).toContain("This skill provides writing instructions.");
-    const punctuation = resolveRuleSet().rules.find((rule) => rule.id === "em-dash");
+    const punctuation = loadDefault().rules.find((rule) => rule.id === "em-dash");
     expect(punctuation?.message).toBeTruthy();
     expect(skill).toContain(punctuation!.message);
     expect(skill).not.toMatch(/scripts\/check\.mjs|CLAUDE_SKILL_DIR|^\s*(?:[-*]\s+)?(?:run|execute|invoke)\s+(?:the\s+)?(?:script|checker|linter)\b/im);
