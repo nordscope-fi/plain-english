@@ -49,9 +49,9 @@ export interface HookResult {
 }
 
 /** The ruleset a hook judges by, resolved from the directory it fired in. */
-export function ruleSetFor(cwd: string, io: CheckerIo): RuleSet {
+export function ruleSetFor(cwd: string, io: CheckerIo, fallback: RuleSet["failOn"] = "never"): RuleSet {
   try {
-    return resolveRuleSet(io.path.resolve(io.cwd, cwd), io, "error");
+    return resolveRuleSet(io.path.resolve(io.cwd, cwd), io, fallback);
   } catch {
     io.notice(CONFIGURATION_UNAVAILABLE);
     const fallback = compile(loadDefault(io));
@@ -84,7 +84,7 @@ export function hookCheck(check: HookCheck): HookResult {
   const parsed = profile.parse(payload);
   let decision = decide(parsed, channel, { budgetMs, alreadyApplied: event === "post", io });
   const projectDir = projectDirFor(parsed, undefined, io);
-  const ruleSet = ruleSetFor(projectDir, io);
+  const ruleSet = ruleSetFor(projectDir, io, channel === "docs" ? "error" : "never");
   // Send extracted prose, never the original tool call: a command or patch
   // can contain unrelated private text and excluded files.
   const requests: { channel: Channel; input: string }[] = [];
@@ -107,15 +107,17 @@ export function hookCheck(check: HookCheck): HookResult {
   // Optional semantic checks share one deadline and the same runtime choices
   // as the deterministic pass. Installed prompt hooks cannot enforce those
   // choices before disclosing their input, so the checker owns every model call.
-  const semanticPhase = ruleSet.failOn === "never" ? (profile.advisoryPhase ?? "pre") : "pre";
-  if (event === semanticPhase && decision.allow && !isJudge(environment) && modelChecksEnabled(ruleSet, profile, io)) {
+  if (decision.allow && !isJudge(environment) && modelChecksEnabled(ruleSet, profile, io)) {
     const deadline = answered?.deadline ?? io.now() + DOCS_JUDGE_CALL_MS;
     if (answered) answered.deadline = deadline;
     for (const request of requests) {
+      const requestRuleSet = request.channel === "docs" && channel !== "docs" ? ruleSetFor(projectDir, io, "error") : ruleSet;
+      const semanticPhase = requestRuleSet.failOn === "never" ? (profile.advisoryPhase ?? "pre") : "pre";
+      if (event !== semanticPhase) continue;
       if (hasAck(request.channel, projectDir, undefined, io) || overDocsJudgeLimit(request.input)) continue;
       const timeoutMs = Math.max(0, deadline - io.now());
       if (timeoutMs === 0) break;
-      const prompt = renderPrompts(ruleSet, "prose")[request.channel];
+      const prompt = renderPrompts(requestRuleSet, "prose")[request.channel];
       if (!prompt) continue;
       const verdict = runJudge(request.input, {
         prompt,
@@ -126,11 +128,11 @@ export function hookCheck(check: HookCheck): HookResult {
         onUnavailable: unavailable,
         ...(answered ? { answered } : {}),
       });
-      if (verdict && !verdict.ok && verdict.reason && usableReason(verdict.reason, ruleSet)) {
+      if (verdict && !verdict.ok && verdict.reason && usableReason(verdict.reason, requestRuleSet)) {
         decision = {
           ...decision,
           allow: event === "post",
-          decision: event === "post" ? "allow" : ruleSet.failOn === "never" ? "ask" : "deny",
+          decision: event === "post" ? "allow" : requestRuleSet.failOn === "never" ? "ask" : "deny",
           reason: verdict.reason,
           advisory: verdict.reason,
         };

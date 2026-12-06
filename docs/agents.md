@@ -68,7 +68,7 @@ The Claude plugin updates its bundled hooks without writing project settings.
 
 ## How each agent handles explicit advisory settings
 
-Agent hooks refuse error findings by default so the agent can rewrite. File lint
+Markdown hooks refuse error findings by default so the agent can rewrite. File lint
 reports findings and exits 0 by default. An explicit `failOn: never` makes agent
 writes advisory too. Six of
 the eight adapters avoid `ask`, which requires an interactive answer. An adapter that emits

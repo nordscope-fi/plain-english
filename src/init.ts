@@ -65,8 +65,8 @@ const STARTER_CONFIG = `# Project config for plain-english.
 version: 1
 extends: default
 
-# File lint reports findings and exits 0. Agent hooks refuse errors so the
-# agent can rewrite. Set failOn: never for advisory agent writes, "error" to
+# File lint reports findings and exits 0. Markdown hooks refuse errors so the
+# agent can rewrite. Set failOn: never for advisory Markdown writes, "error" to
 # fail file lint on errors too, or "warn" to fail both checks on warnings.
 
 # Extra model checks can send prose through your configured provider.

@@ -103,7 +103,7 @@ Step 3 installed the hooks with an explicit advisory setting for tuning. Remove
 `failOn: never` when the findings are useful. Agent hooks then refuse errors so the
 agent can rewrite, while file lint keeps its advisory exit status. Set `failOn: error`
 to make file lint fail on errors too, or `failOn: warn` to refuse warnings on both
-paths. Existing configs that explicitly set `failOn: never` keep advisory writes.
+paths. Existing configs that explicitly set `failOn: never` keep advisory Markdown writes.
 
 Always dry-run first against a repo that already has a hooks file. The merge preserves unrelated hooks, and the dry run tells you how many it found.
 

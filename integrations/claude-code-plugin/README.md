@@ -25,7 +25,7 @@ The plugin checks writes and completed replies. Select **Plain English** under `
 
 1. **A save is refused for a rewrite.** Claude tries to save `notes.md` containing `The build is slow — the cache is cold.` The checker refuses the save and returns the quoted passage with its rewrite hint. Claude revises the sentence and tries again. Set `failOn: never` in the project config to ask before an advisory save.
 2. **A reply is held.** Claude ends a turn with a reply over the length limit, or one carrying a stock phrase. The turn does not end. Claude reads the finding and answers again, once.
-3. **A commit message is checked the same way.** A message containing an error finding is refused, and Claude retries with the corrected wording.
+3. **A commit message is questioned.** A message containing an error finding opens a dialog. Set `failOn: error` to refuse message findings outright.
 
 The example sentences above sit in code spans and a code block so this file passes its own check.
 
@@ -126,7 +126,7 @@ The same checker is published on npm with a signed record of the GitHub build th
 
 ## Configuration
 
-The checker reads `.plain-english.yml` in the project as it does everywhere else. With no file or no `failOn` setting, error findings refuse the write so Claude can rewrite. Set `failOn: never` to make writes advisory and ask before saving, or `failOn: warn` to refuse warnings too. Chat has its own setting and blocks errors by default. Set `chat.failOn: never` to report chat findings without holding the reply. Extra model checks follow `modelChecks`: `false` disables them, `true` enables them, and omission retains the Claude Code default. The [adoption guide](https://github.com/nordscope-fi/plain-english/blob/main/docs/adopting.md#3-write-a-project-config) walks through the file, and the [vocabulary section](https://github.com/nordscope-fi/plain-english#configure-project-vocabulary) of the main README covers project terms.
+The checker reads `.plain-english.yml` in the project as it does everywhere else. With no file or no `failOn` setting, Markdown error findings refuse the write so Claude can rewrite. Message findings are advisory and ask before saving. Set `failOn: never` to make Markdown writes advisory too, `failOn: error` to refuse message errors too, or `failOn: warn` to refuse warnings. Chat has its own setting and blocks errors by default. Set `chat.failOn: never` to report chat findings without holding the reply. Extra model checks follow `modelChecks`: `false` disables them, `true` enables them, and omission retains the Claude Code default. The [adoption guide](https://github.com/nordscope-fi/plain-english/blob/main/docs/adopting.md#3-write-a-project-config) walks through the file, and the [vocabulary section](https://github.com/nordscope-fi/plain-english#configure-project-vocabulary) of the main README covers project terms.
 
 ## When it misfires
 

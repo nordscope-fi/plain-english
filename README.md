@@ -20,8 +20,8 @@ In a Claude Code session, version 2.1.293 or newer:
 /plugin install plain-english --marketplace nordscope-fi/plain-english
 ```
 
-The plugin checks writes automatically and refuses error findings so the agent can
-rewrite. Set `failOn: never` in the project config to make agent writes advisory.
+The plugin checks writes automatically and refuses Markdown error findings so the agent can
+rewrite. Set `failOn: never` in the project config to make Markdown writes advisory.
 See [the plugin guide](integrations/claude-code-plugin/README.md) for configuration and
 supported checks. For another agent, see [the setup below](#add-it-to-a-coding-agent).
 
@@ -77,8 +77,8 @@ failOn: error
 ```
 
 Use `failOn: warn` to fail on warnings too. File lint is advisory when this setting
-is omitted. Agent hooks refuse errors by default. An explicit `failOn: never` makes
-agent writes advisory too.
+is omitted. Markdown hooks refuse errors by default. An explicit `failOn: never` makes
+Markdown writes advisory too.
 
 ## What it checks
 
@@ -139,7 +139,9 @@ npm run prose -- init --agent codex
 The dry run shows the diff first.
 
 Supported names are `claude-code`, `copilot`, `codex`, `cursor`, `vibe`, `gemini`,
-`antigravity`, and `qwen`. Use `--agent all` to install every profile.
+`antigravity`, and `qwen`. Use `--agent all` to install every profile. Gemini CLI is
+retired for individual Google accounts. Its adapter supports API key authentication
+and licensed Code Assist accounts.
 
 The hooks can check file edits, commit and pull request text, issue text, and completed
 chat replies. Each agent exposes different hook events and trust controls. Read
