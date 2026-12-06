@@ -39,6 +39,8 @@ if (process.argv.includes('--ready')) {
   if (native.answer?.route !== 'host' || !native.answer.answered) throw new Error('Native model call returned no usable measurement.');
   const child = launch([...common, '--safe-mode', '--disable-slash-commands', fixture.prompt]);
   const report = {
+    case: fixture.case,
+    expectedOk: fixture.expectedOk,
     fixtureHash,
     host: native.answer,
     subprocess: {
@@ -50,6 +52,6 @@ if (process.argv.includes('--ready')) {
       verdict: child.envelope?.result ?? child.text,
     },
   };
-  writeFileSync(resolve(output, 'pair.json'), JSON.stringify(report, null, 2));
+  writeFileSync(resolve(output, fixture.case + '.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
 }
