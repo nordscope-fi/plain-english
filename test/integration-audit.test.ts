@@ -202,6 +202,9 @@ describe("effective refusal remedies", () => {
     const finding = lintText("We leverage this.", strict).findings.find((f) => f.ruleId === "leverage")!;
     for (const channel of ["chat", "github", "issue"] as const) {
       const reason = formatReason([finding], channel, undefined, "warn");
+      expect(reason).toMatch(new RegExp(`^plain-english ${channel} check:`));
+      expect(reason).toContain("https://github.com/nordscope-fi/plain-english/blob/main/docs/writing-style.md");
+      expect(reason).not.toContain("Full ruleset: docs/writing-style.md");
       expect(reason).not.toContain("disable-next-line");
       expect(reason).not.toContain("`exclude`");
       expect(reason).toContain("severity: off");
