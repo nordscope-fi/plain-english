@@ -56,6 +56,7 @@ describe("checkDraft on a reply", () => {
     const report = checkDraft({ text: LONG, kind: "reply" }, rulesOnlyIo());
     const length = report.findings.find((f) => f.ruleId === "reply-length");
     expect(length?.mayStand).toBe(true);
+    expect(length?.message).toContain("300 words of prose, over 225. Cut at least 75 words.");
     for (const f of report.findings.filter((x) => x.mayStand)) {
       expect(["reply-length", "reader-load", "reply-pace"]).toContain(f.ruleId);
     }
