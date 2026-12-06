@@ -55,7 +55,7 @@ export function ruleSetFor(cwd: string, io: CheckerIo): RuleSet {
   } catch {
     io.notice(CONFIGURATION_UNAVAILABLE);
     const fallback = compile(loadDefault(io));
-    return { ...fallback, failOn: "never", modelChecks: false, chat: { ...fallback.chat, failOn: "never" } };
+    return { ...fallback, modelChecks: false, chat: { ...fallback.chat, failOn: "never" } };
   }
 }
 

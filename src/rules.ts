@@ -1486,13 +1486,14 @@ export function loadConfig(path: string, io: CheckerIo = nodeIo, fallback: FailO
   const raw = parseSet(text, path);
   const overlay = toRuleSet(raw);
   const ext = raw.extends;
-  let ruleset: RuleSet;
-  if (ext === undefined || ext === "default") ruleset = merge({ ...loadDefault(io), failOn: fallback }, overlay);
+  let base: RuleSet;
+  if (ext === undefined || ext === "default") base = { ...loadDefault(io), failOn: fallback };
   else {
     if (typeof ext !== "string") throw new RuleError(`${path}: extends must be a string`);
     const basePath = io.path.isAbsolute(ext) ? ext : io.path.resolve(io.path.dirname(path), ext);
-    ruleset = merge(loadConfig(basePath, io, fallback), overlay);
+    base = loadConfig(basePath, io, fallback);
   }
+  const ruleset = merge(base, { ...overlay, failOn: raw.failOn === undefined ? base.failOn : overlay.failOn });
   if (ruleset.profile) {
     const profile = readWritingProfile(io.path.resolve(io.path.dirname(path), ruleset.profile.file), io);
     if (profile) {

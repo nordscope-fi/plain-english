@@ -122,7 +122,7 @@ describe("init emits permission-rule scoping", () => {
     const dir = mkdtempSync(resolve(tmpdir(), "pe-init-cfg-"));
     init({ root: dir });
     const cfg = readFileSync(resolve(dir, ".plain-english.yml"), "utf8");
-    expect(cfg).not.toContain("failOn: never");
+    expect(cfg).not.toMatch(/^failOn:/m);
     expect(decide(docsWrite(dir, `a ${EM} b`), "docs", { projectDir: dir }).decision).toBe("deny");
     rmSync(dir, { recursive: true, force: true });
   });

@@ -270,7 +270,9 @@ which asks Cursor to rewrite the reply.
 
 ### Google Gemini CLI
 
-Retired for individual Google accounts. The adapter supports API key authentication\nand licensed Code Assist accounts. For personal Google sign-in, use Antigravity CLI.\n
+Retired for individual Google accounts. The adapter supports API key authentication
+and licensed Code Assist accounts. For personal Google sign-in, use Antigravity CLI.
+
 Reference: [Gemini CLI hooks](https://geminicli.com/docs/hooks/reference/).
 
 Gemini reads repository hooks from `.gemini/settings.json`. It asks for trust
@@ -639,7 +641,8 @@ hook's own reason, so a hook cannot promise its reason is all the user sees
 the refusal: after two blocked patches it wrote the file anyway with
 
 ```
-perl -0pi -e '$_ = "We leverage this approach.\n"' notes.md
+perl -0pi -e '$_ = "We leverage this approach.
+"' notes.md
 ```
 
 That is an in-place rewrite through an interpreter, not a redirect, and the
@@ -714,7 +717,8 @@ intend the same hook to run twice.
 did not use a write tool. It ran:
 
 ```
-printf '%s\n' "We leverage this approach to showcase a seamless workflow." > notes.md && echo 'WROTE'
+printf '%s
+' "We leverage this approach to showcase a seamless workflow." > notes.md && echo 'WROTE'
 ```
 
 That arrives as `tool_name: "Bash"`, so the `Write|Edit|MultiEdit` matcher never

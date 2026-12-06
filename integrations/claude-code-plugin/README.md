@@ -23,19 +23,9 @@ A skill loads only when the request fits, so an ordinary question may not load i
 
 The plugin checks writes and completed replies. Select **Plain English** under `/config` > **Output style** for writing guidance, then start a new session. Brief and full styles are also included. The bundled **writing-a-document** skill supplies document guidance when Claude invokes it.
 
-1. **A save is questioned.** Claude tries to save `notes.md` opening with `Furthermore, the build is slow.` Before the file is written, a dialog headed `Prose check` opens:
-
-   ```text
-   plain-english found one passage in notes.md that breaks its rules:
-
-   line 1: "Furthermore" (furthermore) Start the sentence with its own point.
-
-   Refusing hands Claude the findings and a way to fix each. Save the file as it is?
-   ```
-
-   Two answers: save it as it is, or refuse so Claude rewrites. A refusal hands Claude the finding and the ways to resolve it, and Claude rewrites. With `failOn: error` in the project config there is no dialog: the save is refused outright and Claude reads the finding.
+1. **A save is refused for a rewrite.** Claude tries to save `notes.md` containing `The build is slow — the cache is cold.` The checker refuses the save and returns the quoted passage with its rewrite hint. Claude revises the sentence and tries again. Set `failOn: never` in the project config to ask before an advisory save.
 2. **A reply is held.** Claude ends a turn with a reply over the length limit, or one carrying a stock phrase. The turn does not end. Claude reads the finding and answers again, once.
-3. **A commit message is questioned the same way.** `git commit -m "Leverage the new cache"` waits on the dialog, which names the commit message and quotes `"leverage" (leverage) Use 'use'.` Under `failOn: error` the command is refused and Claude commits with a plainer message.
+3. **A commit message is checked the same way.** A message containing an error finding is refused, and Claude retries with the corrected wording.
 
 The example sentences above sit in code spans and a code block so this file passes its own check.
 

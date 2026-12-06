@@ -85,7 +85,7 @@ describe("the host model route for write checks", () => {
     ] }));
     expect(called).toBe(false);
     expect(stdout).toContain("Say how long the results stay valid.");
-    expect(stdout).toContain('"permissionDecision":"ask"');
+    expect(stdout).toContain('"permissionDecision":"deny"');
   });
 
   it("asks again when an answer belongs to a different question", () => {
