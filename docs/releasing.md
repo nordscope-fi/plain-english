@@ -108,11 +108,10 @@ submission. [Developer portal](https://claude.ai/directory/manage) · [Anthropic
 | Licence | MIT |
 | Support | <https://github.com/nordscope-fi/plain-english/issues> |
 
-Keep the complete directory package within 500 kibibytes (KiB). The portal
-allows Markdown, text, JSON, YAML, and images in `PNG`, `JPEG`, `GIF`, `WebP`
-or `ICO` format. This
-edition consists of its manifest, Markdown writing skill, README and licence
-text.
+Keep the directory package's non-image files within 500 kibibytes (KiB).
+The portal allows Markdown, text, JSON, YAML, and images in `PNG`, `JPEG`,
+`GIF`, `WebP` or `ICO` format. This edition ships a manifest, Markdown
+writing skill, README, licence text and the existing Plain English icon.
 
 The directory disclosure should describe these instructions. Claude uses the
 writing skill within the person's conversation to draft or review prose.
