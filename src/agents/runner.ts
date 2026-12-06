@@ -102,7 +102,10 @@ for (const root of roots) {
 }
 
 const globalRun = await run("plain-english", args, envRoot || process.cwd());
-if (!globalRun.error) process.exit(globalRun.status ?? 0);
+if (!globalRun.error) {
+  process.stderr.write("plain-english hook used the global plain-english command. Install plain-english in the project to use a local version.\\n");
+  process.exit(globalRun.status ?? 0);
+}
 process.stderr.write(
   "plain-english hook could not find the repository package, a local dependency, or a global install.\\n" +
   "Run npm install in the repository or npm install -g plain-english.\\n",
