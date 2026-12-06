@@ -4,6 +4,25 @@ Notable changes to this project. Format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-06
+### Changed
+
+- Agent hooks refuse Markdown writes with blocking findings by default and ask the agent to rewrite. Set `failOn: never` to keep advisory writes.
+- Common word and phrase checks now warn. The checker also flags bold labels at the start of bullets.
+- The Claude Code document skill relies on the write hook and avoids reporting routine checks.
+
+### Added
+
+- `lint --model` lets you send selected Markdown drafts to Claude for shape checks. A model check can report multiple findings.
+
+### Fixed
+
+- Standalone judge sessions no longer trigger prose hooks or count as replies in transcript reports.
+- Hook feedback names its source and keeps all findings. Reply length feedback includes the word count, limit, and number of words to cut.
+- Jargon findings retain their positions after indented lines. The checker skips headings and recognises bold terms next to their explanations.
+- `lint --show-suppressed` keeps file arguments. Project allow entries can record a reason, and inline code cannot activate a suppression.
+- The installed hook launcher reports when it uses a global Plain English installation.
+
 ## [1.17.5] - 2026-10-10
 ### Changed
 
@@ -828,7 +847,8 @@ Supersedes 0.1.1, which was tagged but never published.
 - Suppression directives are read from a view with code fences blanked, so an example directive in the documentation is no longer live. The generated style guide was disabling itself.
 - CI jobs build before running the CLI.
 
-[Unreleased]: https://github.com/nordscope-fi/plain-english/compare/v1.17.5...HEAD
+[Unreleased]: https://github.com/nordscope-fi/plain-english/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/nordscope-fi/plain-english/releases/tag/v2.0.0
 [1.17.5]: https://github.com/nordscope-fi/plain-english/releases/tag/v1.17.5
 [1.17.4]: https://github.com/nordscope-fi/plain-english/releases/tag/v1.17.4
 [1.17.3]: https://github.com/nordscope-fi/plain-english/releases/tag/v1.17.3
