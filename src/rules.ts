@@ -482,6 +482,7 @@ interface RawRule {
 
 interface RawSet {
   version?: unknown;
+  failOn?: unknown;
   extends?: unknown;
   meta?: { title?: unknown; intro?: unknown };
   punctuation?: unknown;
