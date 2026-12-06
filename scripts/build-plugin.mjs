@@ -774,9 +774,10 @@ if (isMain) {
   const directory = resolve(root, "integrations", "claude-directory-plugin");
   const { loadDefault } = await import("../dist/rules.js");
   const { renderOutputStyle } = await import("../dist/render.js");
-  const replyGuide = renderOutputStyle(loadDefault())
+  const ruleset = loadDefault();
+  const replyGuide = renderOutputStyle(ruleset)
     .replace(/^---\n[\s\S]*?\n---\n\n<!-- GENERATED[^\n]* -->\n\n/, "").trimEnd();
-  const punctuation = parseYaml(ruleSource).rules.find((rule) => rule.id === "em-dash" && rule.severity !== "off")?.message;
+  const punctuation = ruleset.rules.find((rule) => rule.id === "em-dash" && rule.severity !== "off")?.message;
   const directorySkill = [
     "---",
     "name: plain-english",
