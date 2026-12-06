@@ -72,6 +72,7 @@ function modelCommand(agent: string, model?: string): { command: string; args: s
 }
 
 export function hookCheck(check: HookCheck): HookResult {
+  if (isJudge(check.io.env)) return { stdout: "", exitCode: 0 };
   if (check.channel === "chat") return chatCheck(check);
   const { channel, payload, profile, io, answered } = check;
   const event: HookEvent = check.event ?? "pre";
