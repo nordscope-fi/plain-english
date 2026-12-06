@@ -1130,7 +1130,7 @@ cases:
   - name: "inflated significance warns"
     expect: pass
     rule: inflated-significance
-    warns: [inflated-significance]
+    warns: [inflated-significance, puffery-nouns]
     text: "This launch is a significant step forward and a testament to our unwavering commitment."
 
   - name: "an actual reminder can be stated plainly"
