@@ -1408,6 +1408,13 @@ describe("a block leads with what the reader could not follow", () => {
     expect(text.indexOf("unreadable-ask")).toBeLessThan(text.indexOf("em-dash"));
   });
 
+  it("includes every finding in the rewrite request", () => {
+    const findings = Array.from({ length: 8 }, (_, i) => f(`rule-${i}`, i + 1));
+    const text = formatReason(findings, "chat");
+    for (const finding of findings) expect(text).toContain(`(${finding.ruleId})`);
+    expect(text).not.toContain("...and");
+  });
+
   it("leaves a document's findings in the order they appear", () => {
     const text = formatReason([f("em-dash", 1), f("reply-length", 12)], "docs");
     expect(text.indexOf("em-dash")).toBeLessThan(text.indexOf("reply-length"));
