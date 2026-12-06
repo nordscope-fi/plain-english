@@ -226,7 +226,7 @@ describe("the docs command hook judges below the size threshold and skips above 
   it("fails open when claude is absent, and the deterministic pass still catches a banned term", () => {
     const clean = runHook(payload(CLEAN_LINE), { withClaude: false });
     expect(clean.stdout).toBe("");
-    const banned = runHook(payload("We leverage a seamless paradigm shift.\n"), {
+    const banned = runHook(payload("The cache failed — retry.\n"), {
       withClaude: false,
     });
     expect(banned.stdout).toContain("em-dash");

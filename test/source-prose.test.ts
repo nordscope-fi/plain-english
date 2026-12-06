@@ -89,7 +89,7 @@ describe("opt-in source prose CLI", () => {
   const cli = resolve("dist/cli.js");
   const fixture = () => {
     const dir = mkdtempSync(resolve(tmpdir(), "pe-source-")); dirs.push(dir);
-    writeFileSync(resolve(dir, ".plain-english.yml"), "version: 1\nextends: default\nfailOn: error\nexclude:\n  - ignored.ts\n");
+    writeFileSync(resolve(dir, ".plain-english.yml"), "version: 1\nextends: default\nfailOn: error\nrules:\n  - id: leverage\n    severity: error\nexclude:\n  - ignored.ts\n");
     writeFileSync(resolve(dir, "clean.md"), "The cache expires.");
     writeFileSync(resolve(dir, "copy.ts"), "const leverage = 1; const help = 'We leverage this.';");
     writeFileSync(resolve(dir, "ignored.ts"), "const help = 'We leverage this.';");
