@@ -7594,9 +7594,10 @@ var require_lib = __commonJS({
       EscapedCharNotAnIdentifier: "Invalid Unicode escape.",
       ExportBindingIsString: ({
         localName,
-        exportName
+        exportName,
+        typeModifierIn
       }) => `A string literal cannot be used as an exported binding without \`from\`.
-- Did you mean \`export { '${localName}' as '${exportName}' } from 'some-module'\`?`,
+- Did you mean \`export ${typeModifierIn === "declaration" ? "type " : ""}{ ${typeModifierIn === "specifier" ? "type " : ""}'${localName}' as '${exportName}' } from 'some-module'\`?`,
       ExportDefaultFromAsIdentifier: "'from' is not allowed as an identifier after 'export default'.",
       ForInOfLoopInitializer: ({
         type
@@ -7647,7 +7648,6 @@ var require_lib = __commonJS({
       InvalidLhsOptionalChaining: ({
         ancestor
       }) => `Invalid optional chaining in the left-hand side of ${toNodeDescription(ancestor)}.`,
-      InvalidNumber: "Invalid number.",
       InvalidOrMissingExponent: "Floating-point numbers require a valid exponent after the 'e'.",
       InvalidOrUnexpectedToken: ({
         unexpected
@@ -8012,7 +8012,7 @@ var require_lib = __commonJS({
           bigInt = null;
         }
         const node3 = this.estreeParseLiteral(bigInt);
-        node3.bigint = String(node3.value || value2);
+        node3.bigint = node3.value !== null ? String(node3.value) : value2;
         return node3;
       }
       parseDecimalLiteral(value2) {
@@ -10470,7 +10470,6 @@ var require_lib = __commonJS({
         }
         this.expect(17);
         const state = this.state.clone();
-        const originalNoArrowAt = this.state.noArrowAt;
         const node3 = this.startNodeAt(startLoc);
         let {
           consequent,
@@ -10478,12 +10477,10 @@ var require_lib = __commonJS({
         } = this.tryParseConditionalConsequent();
         let [valid, invalid] = this.getArrowLikeExpressions(consequent);
         if (failed || invalid.length > 0) {
-          const noArrowAt = [...originalNoArrowAt];
           if (invalid.length > 0) {
             this.state = state;
-            this.state.noArrowAt = noArrowAt;
             for (let i = 0; i < invalid.length; i++) {
-              noArrowAt.push(invalid[i].start);
+              this.noArrowAt.add(this.offsetToSourcePos(invalid[i].start));
             }
             ({
               consequent,
@@ -10496,8 +10493,7 @@ var require_lib = __commonJS({
           }
           if (failed && valid.length === 1) {
             this.state = state;
-            noArrowAt.push(valid[0].start);
-            this.state.noArrowAt = noArrowAt;
+            this.noArrowAt.add(this.offsetToSourcePos(valid[0].start));
             ({
               consequent,
               failed
@@ -10505,7 +10501,6 @@ var require_lib = __commonJS({
           }
         }
         this.getArrowLikeExpressions(consequent, true);
-        this.state.noArrowAt = originalNoArrowAt;
         this.expect(14);
         node3.test = expr;
         node3.consequent = consequent;
@@ -10982,8 +10977,8 @@ var require_lib = __commonJS({
         }
         return super.parseAsyncArrowFromCallExpression(node3, call);
       }
-      shouldParseAsyncArrow() {
-        return this.match(14) || super.shouldParseAsyncArrow();
+      parseAsyncArrowHead(startLoc) {
+        return this.match(14) ? this.startNodeAt(startLoc) : super.parseAsyncArrowHead(startLoc);
       }
       parseMaybeAssign(refExpressionErrors, afterLeftParse) {
         var _jsx;
@@ -11084,16 +11079,16 @@ var require_lib = __commonJS({
         super.checkParams(node3, allowDuplicates, isArrowFunction, strictModeChanged);
       }
       parseParenAndDistinguishExpression(canBeArrow) {
-        return super.parseParenAndDistinguishExpression(canBeArrow && !this.state.noArrowAt.includes(this.sourceToOffsetPos(this.state.start)));
+        return super.parseParenAndDistinguishExpression(canBeArrow && !this.noArrowAt.has(this.state.start));
       }
       parseSubscripts(base, startLoc, noCalls) {
-        if (base.type === "Identifier" && base.name === "async" && this.state.noArrowAt.includes(startLoc.index)) {
+        if (base.type === "Identifier" && base.name === "async" && this.noArrowAt.has(this.offsetToSourcePos(startLoc.index))) {
           this.next();
           const node3 = this.startNodeAt(startLoc);
           node3.callee = base;
           node3.arguments = super.parseCallExpressionArguments();
           base = this.finishNode(node3, "CallExpression");
-        } else if (base.type === "Identifier" && base.name === "async" && this.match(47)) {
+        } else if (this.match(47) && this.atPossibleAsyncArrow(base)) {
           const state = this.state.clone();
           const arrow = this.tryParse((abort) => this.parseAsyncArrowWithTypeParameters(startLoc) || abort(), state);
           if (!arrow.error && !arrow.aborted) return arrow.node;
@@ -12314,51 +12309,22 @@ var require_lib = __commonJS({
       }
     };
     var TypeScriptScopeHandler = class extends ScopeHandler {
-      constructor(...args) {
-        super(...args);
-        this.importsStack = [];
-      }
       createScope(flags) {
-        this.importsStack.push(/* @__PURE__ */ new Set());
         return new TypeScriptScope(flags);
       }
-      enter(flags) {
-        if (flags === 1024) {
-          this.importsStack.push(/* @__PURE__ */ new Set());
-        }
-        super.enter(flags);
-      }
-      exit() {
-        const flags = super.exit();
-        if (flags === 1024) {
-          this.importsStack.pop();
-        }
-        return flags;
-      }
-      hasImport(name, allowShadow) {
-        const len = this.importsStack.length;
-        if (this.importsStack[len - 1].has(name)) {
-          return true;
-        }
-        if (!allowShadow && len > 1) {
-          for (let i = 0; i < len - 1; i++) {
-            if (this.importsStack[i].has(name)) return true;
-          }
-        }
-        return false;
-      }
       declareName(name, bindingType, loc) {
+        const scope = this.currentScope();
+        let type = scope.tsNames.get(name) || 0;
         if (bindingType & 4096) {
-          if (this.hasImport(name, true)) {
+          if (type & 32) {
             this.parser.raise(Errors.VarRedeclaration, loc, {
               identifierName: name
             });
           }
-          this.importsStack[this.importsStack.length - 1].add(name);
+          scope.tsNames.set(name, type | 32);
+          this.maybeExportDefined(scope, name);
           return;
         }
-        const scope = this.currentScope();
-        let type = scope.tsNames.get(name) || 0;
         if (bindingType & 1024) {
           this.maybeExportDefined(scope, name);
           scope.tsNames.set(name, type | 16);
@@ -12409,12 +12375,11 @@ var require_lib = __commonJS({
         const {
           name
         } = id;
-        if (this.hasImport(name)) return;
         const len = this.scopeStack.length;
         for (let i = len - 1; i >= 0; i--) {
           const scope = this.scopeStack[i];
           const type = scope.tsNames.get(name);
-          if ((type & 1) > 0 || (type & 16) > 0) {
+          if (type & (1 | 16 | 32)) {
             return;
           }
         }
@@ -12425,6 +12390,8 @@ var require_lib = __commonJS({
       constructor() {
         this.sawUnambiguousESM = false;
         this.ambiguousScriptDifferentAst = false;
+        this.classHeritageStart = -1;
+        this.noArrowAt = /* @__PURE__ */ new Set();
       }
       sourceToOffsetPos(sourcePos) {
         return sourcePos + this.startIndex;
@@ -12646,7 +12613,7 @@ var require_lib = __commonJS({
     };
     var State = class _State {
       constructor() {
-        this.flags = 1024;
+        this.flags = 512;
         this.startIndex = void 0;
         this.curLine = void 0;
         this.lineStart = void 0;
@@ -12654,8 +12621,8 @@ var require_lib = __commonJS({
         this.endLoc = void 0;
         this.errors = [];
         this.potentialArrowAt = -1;
-        this.noArrowAt = [];
         this.noArrowParamsConversionAt = [];
+        this.tsArrowReturnTypeRestrictionAt = -1;
         this.regExpAllowedAt = -1;
         this.topicContext = {
           maxNumOfResolvableTopics: 0,
@@ -12752,33 +12719,40 @@ var require_lib = __commonJS({
         if (v) this.flags |= 256;
         else this.flags &= -257;
       }
-      get inFSharpPipelineDirectBody() {
+      get canStartJSXElement() {
         return (this.flags & 512) > 0;
       }
-      set inFSharpPipelineDirectBody(v) {
+      set canStartJSXElement(v) {
         if (v) this.flags |= 512;
         else this.flags &= -513;
       }
-      get canStartJSXElement() {
+      get containsEsc() {
         return (this.flags & 1024) > 0;
       }
-      set canStartJSXElement(v) {
+      set containsEsc(v) {
         if (v) this.flags |= 1024;
         else this.flags &= -1025;
       }
-      get containsEsc() {
+      get hasTopLevelAwait() {
         return (this.flags & 2048) > 0;
       }
-      set containsEsc(v) {
+      set hasTopLevelAwait(v) {
         if (v) this.flags |= 2048;
         else this.flags &= -2049;
       }
-      get hasTopLevelAwait() {
+      get tsArrowReturnTypeAllowed() {
         return (this.flags & 4096) > 0;
       }
-      set hasTopLevelAwait(v) {
+      set tsArrowReturnTypeAllowed(v) {
         if (v) this.flags |= 4096;
         else this.flags &= -4097;
+      }
+      get tsGenericArrowParams() {
+        return (this.flags & 8192) > 0;
+      }
+      set tsGenericArrowParams(v) {
+        if (v) this.flags |= 8192;
+        else this.flags &= -8193;
       }
       curPosition() {
         return new Position(this.curLine, this.pos - this.lineStart, this.pos + this.startIndex);
@@ -12793,8 +12767,8 @@ var require_lib = __commonJS({
         state.endLoc = this.endLoc;
         state.errors = this.errors.slice();
         state.potentialArrowAt = this.potentialArrowAt;
-        state.noArrowAt = this.noArrowAt.slice();
         state.noArrowParamsConversionAt = this.noArrowParamsConversionAt.slice();
+        state.tsArrowReturnTypeRestrictionAt = this.tsArrowReturnTypeRestrictionAt;
         state.topicContext = this.topicContext;
         state.regExpAllowedAt = this.regExpAllowedAt;
         state.labels = this.labels.slice();
@@ -13038,12 +13012,12 @@ var require_lib = __commonJS({
           val = Infinity;
         }
         if (val >= radix) {
-          if (val <= 9 && bailOnError) {
-            return {
+          if (val <= 9) {
+            if (bailOnError) return {
               n: null,
               pos
             };
-          } else if (val <= 9 && errors.invalidDigit(pos, lineStart, curLine, radix)) {
+            errors.invalidDigit(pos, lineStart, curLine, radix);
             val = 0;
           } else if (forceLen) {
             val = 0;
@@ -13071,20 +13045,29 @@ var require_lib = __commonJS({
       let code3;
       if (ch === 123) {
         ++pos;
+        const rightCurlyBracePos = input.indexOf("}", pos);
+        if (rightCurlyBracePos === -1) {
+          if (throwOnInvalid) {
+            errors.invalidEscapeSequence(pos, lineStart, curLine);
+          }
+          return {
+            code: null,
+            pos
+          };
+        }
         ({
           code: code3,
           pos
-        } = readHexChar(input, pos, lineStart, curLine, input.indexOf("}", pos) - pos, true, throwOnInvalid, errors));
+        } = readHexChar(input, pos, lineStart, curLine, rightCurlyBracePos - pos, true, throwOnInvalid, errors));
         ++pos;
         if (code3 !== null && code3 > 1114111) {
           if (throwOnInvalid) {
             errors.invalidCodePoint(pos, lineStart, curLine);
-          } else {
-            return {
-              code: null,
-              pos
-            };
           }
+          return {
+            code: null,
+            pos
+          };
         }
       } else {
         ({
@@ -13118,11 +13101,9 @@ var require_lib = __commonJS({
         this.tokens = [];
         this.errorHandlers_readInt = {
           invalidDigit: (pos, lineStart, curLine, radix) => {
-            if (!(this.optionFlags & 2048)) return false;
             this.raise(Errors.InvalidDigit, buildPosition(pos, lineStart, curLine), {
               radix
             });
-            return true;
           },
           numericSeparatorInEscapeSequence: this.errorBuilder(Errors.NumericSeparatorInEscapeSequence),
           unexpectedNumericSeparator: this.errorBuilder(Errors.UnexpectedNumericSeparator)
@@ -13186,6 +13167,7 @@ var require_lib = __commonJS({
           end: state.end,
           context: [this.curContext()],
           inType: state.inType,
+          strict: state.strict,
           startLoc: state.startLoc,
           lastTokEndLoc: state.lastTokEndLoc,
           curLine: state.curLine,
@@ -13855,31 +13837,59 @@ var require_lib = __commonJS({
         this.state.pos = pos;
         return n;
       }
+      readLiteralInt(radix) {
+        let pos = this.state.pos;
+        let val = 0;
+        let code3;
+        for (; ; ) {
+          code3 = this.input.charCodeAt(pos);
+          let digit;
+          if (code3 >= 48 && code3 <= 57) {
+            digit = code3 - 48;
+          } else {
+            digit = (code3 | 32) - 97;
+            if (digit < 0 || digit > 5) break;
+            digit += 10;
+          }
+          if (digit >= radix) break;
+          val = val * radix + digit;
+          ++pos;
+        }
+        if (code3 === 95 || code3 >= 48 && code3 <= 57) {
+          return this.readInt(radix);
+        }
+        if (pos === this.state.pos) return null;
+        this.state.pos = pos;
+        return val;
+      }
       readRadixNumber(radix) {
         const start = this.state.pos;
         const startLoc = this.state.curPosition();
-        let isBigInt = false;
         this.state.pos += 2;
-        const val = this.readInt(radix);
+        let val = this.readLiteralInt(radix);
+        const end = this.state.pos;
         if (val == null) {
           this.raise(Errors.InvalidDigit, createPositionWithColumnOffset(startLoc, 2), {
             radix
           });
         }
         const next2 = this.input.charCodeAt(this.state.pos);
-        if (next2 === 110) {
+        const isBigInt = next2 === 110;
+        if (isBigInt) {
           ++this.state.pos;
-          isBigInt = true;
         } else if (next2 === 109) {
           throw this.raise(Errors.InvalidDecimal, startLoc);
         }
         if (isIdentifierStart(this.codePointAtPos(this.state.pos))) {
           throw this.raise(Errors.NumberIdentifier, this.state.curPosition());
         }
-        if (isBigInt) {
-          const str = this.input.slice(start, this.state.pos).replace(/[_n]/g, "");
-          this.finishToken(137, str);
-          return;
+        if (isBigInt || val !== null && val > Number.MAX_SAFE_INTEGER) {
+          const str = this.input.slice(start, end).replace(/_/g, "");
+          if (isBigInt) {
+            this.finishToken(137, str);
+            return;
+          }
+          val = Number(radix !== 16 && this.optionFlags & 2048 ? str.replace(radix === 2 ? /[2-9]/g : /[89]/g, "0") : str);
         }
         this.finishToken(136, val);
       }
@@ -13887,12 +13897,9 @@ var require_lib = __commonJS({
         const start = this.state.pos;
         const startLoc = this.state.curPosition();
         let isFloat = false;
-        let isBigInt = false;
         let hasExponent = false;
         let isOctal = false;
-        if (!startsWithDot && this.readInt(10) === null) {
-          this.raise(Errors.InvalidNumber, this.state.curPosition());
-        }
+        const integerValue = startsWithDot ? 0 : this.readLiteralInt(10);
         const hasLeadingZero = this.state.pos - start >= 2 && this.input.charCodeAt(start) === 48;
         if (hasLeadingZero) {
           const integer = this.input.slice(start, this.state.pos);
@@ -13903,12 +13910,12 @@ var require_lib = __commonJS({
               this.raise(Errors.ZeroDigitNumericSeparator, createPositionWithColumnOffset(startLoc, underscorePos));
             }
           }
-          isOctal = hasLeadingZero && !/[89]/.test(integer);
+          isOctal = !/[89]/.test(integer);
         }
         let next2 = this.input.charCodeAt(this.state.pos);
         if (next2 === 46 && !isOctal) {
           ++this.state.pos;
-          this.readInt(10);
+          this.readLiteralInt(10);
           isFloat = true;
           next2 = this.input.charCodeAt(this.state.pos);
         }
@@ -13917,19 +13924,20 @@ var require_lib = __commonJS({
           if (next2 === 43 || next2 === 45) {
             ++this.state.pos;
           }
-          if (this.readInt(10) === null) {
+          if (this.readLiteralInt(10) === null) {
             this.raise(Errors.InvalidOrMissingExponent, startLoc);
           }
           isFloat = true;
           hasExponent = true;
           next2 = this.input.charCodeAt(this.state.pos);
         }
-        if (next2 === 110) {
+        const end = this.state.pos;
+        const isBigInt = next2 === 110;
+        if (isBigInt) {
           if (isFloat || hasLeadingZero) {
             this.raise(Errors.InvalidBigIntLiteral, startLoc);
           }
           ++this.state.pos;
-          isBigInt = true;
         }
         if (next2 === 109) {
           this.expectPlugin("decimal", this.state.curPosition());
@@ -13942,7 +13950,11 @@ var require_lib = __commonJS({
         if (isIdentifierStart(this.codePointAtPos(this.state.pos))) {
           throw this.raise(Errors.NumberIdentifier, this.state.curPosition());
         }
-        const str = this.input.slice(start, this.state.pos).replace(/[_mn]/g, "");
+        if (!isFloat && !isBigInt && !isDecimal && !hasLeadingZero && integerValue <= Number.MAX_SAFE_INTEGER) {
+          this.finishToken(136, integerValue);
+          return;
+        }
+        const str = this.input.slice(start, end).replace(/_/g, "");
         if (isBigInt) {
           this.finishToken(137, str);
           return;
@@ -14004,6 +14016,7 @@ var require_lib = __commonJS({
         }
       }
       recordStrictModeErrors(toParseError, at) {
+        if (this.isLookahead) return;
         const index2 = at.index;
         if (this.state.strict && !this.state.strictErrors.has(index2)) {
           this.raise(toParseError, at);
@@ -14202,6 +14215,9 @@ var require_lib = __commonJS({
       isCertainlyParameterDeclaration() {
         return this.type === 3;
       }
+      isInitializer() {
+        return this.type === 4;
+      }
     };
     var ArrowHeadParsingScope = class extends ExpressionScope {
       constructor(type) {
@@ -14231,6 +14247,10 @@ var require_lib = __commonJS({
       exit() {
         this.stack.pop();
       }
+      canBeInParameters() {
+        const scope = this.stack[this.stack.length - 1];
+        return scope.canBeArrowParameterDeclaration() || scope.isCertainlyParameterDeclaration();
+      }
       recordParameterInitializerError(toParseError, node3) {
         const origin = node3.loc.start;
         const {
@@ -14241,7 +14261,7 @@ var require_lib = __commonJS({
         while (!scope.isCertainlyParameterDeclaration()) {
           if (scope.canBeArrowParameterDeclaration()) {
             scope.recordDeclarationError(toParseError, origin);
-          } else {
+          } else if (!scope.isInitializer()) {
             return;
           }
           scope = stack[--i];
@@ -14266,13 +14286,15 @@ var require_lib = __commonJS({
         const {
           stack
         } = this;
-        let i = stack.length - 1;
-        let scope = stack[i];
-        while (scope.canBeArrowParameterDeclaration()) {
-          if (scope.type === 2) {
-            scope.recordDeclarationError(Errors.AwaitBindingIdentifier, at);
+        for (let i = stack.length - 1; ; i--) {
+          const scope = stack[i];
+          if (scope.canBeArrowParameterDeclaration()) {
+            if (scope.type === 2) {
+              scope.recordDeclarationError(Errors.AwaitBindingIdentifier, at);
+            }
+          } else if (!scope.isInitializer()) {
+            return;
           }
-          scope = stack[--i];
         }
       }
       validateAsPattern() {
@@ -14283,27 +14305,26 @@ var require_lib = __commonJS({
         if (!currentScope.canBeArrowParameterDeclaration()) return;
         currentScope.iterateErrors(([toParseError, loc]) => {
           this.parser.raise(toParseError, loc);
-          let i = stack.length - 2;
-          let scope = stack[i];
-          while (scope.canBeArrowParameterDeclaration()) {
-            scope.clearDeclarationError(loc.index);
-            scope = stack[--i];
+          for (let i = stack.length - 2; ; i--) {
+            const scope = stack[i];
+            if (scope.canBeArrowParameterDeclaration()) {
+              scope.clearDeclarationError(loc.index);
+            } else if (!scope.isInitializer()) {
+              break;
+            }
           }
         });
       }
     };
-    function newParameterDeclarationScope() {
-      return new ExpressionScope(3);
-    }
     function newArrowHeadScope() {
       return new ArrowHeadParsingScope(1);
     }
     function newAsyncArrowScope() {
       return new ArrowHeadParsingScope(2);
     }
-    function newExpressionScope() {
-      return new ExpressionScope();
-    }
+    var sharedExpressionScope = new ExpressionScope();
+    var parameterDeclarationScope = new ExpressionScope(3);
+    var initializerScope = new ExpressionScope(4);
     var ProductionParameterHandler = class {
       constructor() {
         this.stacks = [];
@@ -14328,6 +14349,9 @@ var require_lib = __commonJS({
       }
       get hasIn() {
         return (this.currentFlags() & 8) > 0;
+      }
+      get inFSharpPipelineDirectBody() {
+        return (this.currentFlags() & 16) === 0;
       }
     };
     function functionFlags(isAsync, isGenerator) {
@@ -14358,7 +14382,7 @@ var require_lib = __commonJS({
       isUnparsedContextual(nameStart, name) {
         if (this.input.startsWith(name, nameStart)) {
           const nextCh = this.input.charCodeAt(nameStart + name.length);
-          return !(isIdentifierChar(nextCh) || (nextCh & 64512) === 55296);
+          return !(isIdentifierChar(nextCh) || nextCh === 92 || (nextCh & 64512) === 55296);
         }
         return false;
       }
@@ -14402,10 +14426,28 @@ var require_lib = __commonJS({
           this.unexpected(loc, type);
         }
       }
+      snapshotScopeStacks() {
+        return {
+          scopeDepth: this.scope.scopeStack.length,
+          prodParamDepth: this.prodParam.stacks.length,
+          classScopeDepth: this.classScope.stack.length,
+          expressionScopeDepth: this.expressionScope.stack.length
+        };
+      }
+      restoreScopeStacks(snapshot) {
+        const {
+          scope
+        } = this;
+        while (scope.scopeStack.length > snapshot.scopeDepth) scope.exit();
+        this.prodParam.stacks.length = snapshot.prodParamDepth;
+        this.classScope.stack.length = snapshot.classScopeDepth;
+        this.expressionScope.stack.length = snapshot.expressionScopeDepth;
+      }
       tryParse(fn, oldState = this.state.clone()) {
         const abortSignal = {
           node: null
         };
+        const scopeStacksSnapshot = this.snapshotScopeStacks();
         try {
           const node3 = fn((node4 = null) => {
             abortSignal.node = node4;
@@ -14433,6 +14475,7 @@ var require_lib = __commonJS({
         } catch (error) {
           const failState = this.state;
           this.state = oldState;
+          this.restoreScopeStacks(scopeStacksSnapshot);
           if (error instanceof SyntaxError) {
             return {
               node: null,
@@ -14670,6 +14713,20 @@ var require_lib = __commonJS({
       return node3.type === "ParenthesizedExpression" ? unwrapParenthesizedExpression(node3.expression) : node3;
     };
     var LValParser = class extends NodeUtils {
+      raiseOnce(toParseError, node3) {
+        const {
+          errors
+        } = this.state;
+        const length = errors.length;
+        const error = this.raise(toParseError, node3);
+        if (errors.length === length) return;
+        for (let i = length - 1; i >= 0; i--) {
+          if (errors[i].pos === error.pos && errors[i].reasonCode === error.reasonCode) {
+            errors.pop();
+            return;
+          }
+        }
+      }
       toAssignable(node3, isLHS = false) {
         var _node$extra, _node$extra3;
         let parenthesized = void 0;
@@ -14679,10 +14736,10 @@ var require_lib = __commonJS({
             if (parenthesized.type === "Identifier") {
               this.expressionScope.recordArrowParameterBindingError(Errors.InvalidParenthesizedAssignment, node3);
             } else if (parenthesized.type !== "CallExpression" && parenthesized.type !== "MemberExpression" && !this.isOptionalMemberExpression(parenthesized)) {
-              this.raise(Errors.InvalidParenthesizedAssignment, node3);
+              this.raiseOnce(Errors.InvalidParenthesizedAssignment, node3);
             }
           } else {
-            this.raise(Errors.InvalidParenthesizedAssignment, node3);
+            this.raiseOnce(Errors.InvalidParenthesizedAssignment, node3);
           }
         }
         switch (node3.type) {
@@ -15182,11 +15239,16 @@ var require_lib = __commonJS({
           }
         }
         let ownExpressionErrors;
+        let inInitializerScope = false;
         if (refExpressionErrors) {
           ownExpressionErrors = false;
         } else {
           refExpressionErrors = new ExpressionErrors();
           ownExpressionErrors = true;
+          if (this.expressionScope.canBeInParameters()) {
+            this.expressionScope.enter(initializerScope);
+            inInitializerScope = true;
+          }
         }
         const {
           type
@@ -15224,10 +15286,12 @@ var require_lib = __commonJS({
           }
           this.next();
           node3.right = this.parseMaybeAssign();
+          if (inInitializerScope) this.expressionScope.exit();
           this.checkLVal(left, this.finishNode(node3, "AssignmentExpression"), void 0, void 0, void 0, void 0, operator === "||=" || operator === "&&=" || operator === "??=");
           return node3;
         } else if (ownExpressionErrors) {
           this.checkExpressionErrors(refExpressionErrors, true);
+          if (inInitializerScope) this.expressionScope.exit();
         }
         if (isYield) {
           const {
@@ -15296,7 +15360,7 @@ var require_lib = __commonJS({
           if (prec > minPrec) {
             if (op === 39) {
               this.expectPlugin("pipelineOperator");
-              if (this.state.inFSharpPipelineDirectBody) {
+              if (this.prodParam.inFSharpPipelineDirectBody) {
                 return left;
               }
               this.checkPipelineAtInfixOperator(left, leftStartLoc);
@@ -15531,9 +15595,10 @@ var require_lib = __commonJS({
         const node3 = this.startNodeAt(startLoc);
         node3.object = base;
         this.next();
-        const isImport = this.match(83);
-        const callee = this.parseNoCallExpr();
-        if (callee.type === "Super" || isImport && callee.type === "ImportExpression" || callee.type === "Import") {
+        const callee = this.parseNoCallExpr((base2) => {
+          throw this.raise(Errors.UnsupportedBindRHS, base2);
+        });
+        if (callee.type === "Super" || callee.type === "Import") {
           throw this.raise(Errors.UnsupportedBindRHS, callee);
         }
         node3.callee = callee;
@@ -15563,20 +15628,26 @@ var require_lib = __commonJS({
         } else {
           node3.arguments = this.parseCallExpressionArguments(base.type !== "Super", node3, refExpressionErrors);
         }
-        let finishedNode = this.finishCallExpression(node3, optionalChainMember);
-        if (maybeAsyncArrow && this.shouldParseAsyncArrow() && !optional) {
-          state.stop = true;
-          this.checkDestructuringPrivate(refExpressionErrors);
-          this.expressionScope.validateAsPattern();
-          this.expressionScope.exit();
-          finishedNode = this.parseAsyncArrowFromCallExpression(this.startNodeAt(startLoc), finishedNode);
-        } else {
-          if (maybeAsyncArrow) {
-            this.checkExpressionErrors(refExpressionErrors, true);
+        const finishedNode = this.finishCallExpression(node3, optionalChainMember);
+        if (maybeAsyncArrow && !optional) {
+          const errorsLength = this.state.errors.length;
+          const asyncArrowHead = this.parseAsyncArrowHead(startLoc);
+          if (asyncArrowHead) {
+            const returnTypeErrors = this.state.errors.length > errorsLength ? this.state.errors.splice(errorsLength) : void 0;
+            state.stop = true;
+            this.checkDestructuringPrivate(refExpressionErrors);
+            this.expressionScope.validateAsPattern();
             this.expressionScope.exit();
+            if (returnTypeErrors) this.state.errors.push(...returnTypeErrors);
+            this.state.maybeInArrowParameters = oldMaybeInArrowParameters;
+            return this.parseAsyncArrowFromCallExpression(asyncArrowHead, finishedNode);
           }
-          this.toReferencedArguments(finishedNode);
         }
+        if (maybeAsyncArrow) {
+          this.checkExpressionErrors(refExpressionErrors, true);
+          this.expressionScope.exit();
+        }
+        this.toReferencedArguments(finishedNode);
         this.state.maybeInArrowParameters = oldMaybeInArrowParameters;
         return finishedNode;
       }
@@ -15612,8 +15683,6 @@ var require_lib = __commonJS({
       parseCallExpressionArguments(allowPlaceholder, nodeForExtra, refExpressionErrors) {
         const elts = [];
         let first = true;
-        const oldInFSharpPipelineDirectBody = this.state.inFSharpPipelineDirectBody;
-        this.state.inFSharpPipelineDirectBody = false;
         while (!this.eat(11)) {
           if (first) {
             first = false;
@@ -15627,13 +15696,13 @@ var require_lib = __commonJS({
               break;
             }
           }
-          elts.push(this.parseExprListItem(11, false, refExpressionErrors, allowPlaceholder));
+          const elt = this.parseExprListItem(11, false, refExpressionErrors, allowPlaceholder);
+          if (elt !== null) elts.push(elt);
         }
-        this.state.inFSharpPipelineDirectBody = oldInFSharpPipelineDirectBody;
         return elts;
       }
-      shouldParseAsyncArrow() {
-        return this.match(19) && !this.canInsertSemicolon();
+      parseAsyncArrowHead(startLoc) {
+        return this.match(19) && !this.canInsertSemicolon() ? this.startNodeAt(startLoc) : void 0;
       }
       parseAsyncArrowFromCallExpression(node3, call) {
         var _call$extra;
@@ -15648,9 +15717,14 @@ var require_lib = __commonJS({
         }
         return node3;
       }
-      parseNoCallExpr() {
+      parseNoCallExpr(onUnparenthesizedImportExpression) {
         const startLoc = this.state.startLoc;
-        return this.parseSubscripts(this.parseExprAtom(), startLoc, true);
+        const isImport = this.match(83);
+        const base = this.parseExprAtom();
+        if (isImport && base.type === "ImportExpression") {
+          onUnparenthesizedImportExpression(base);
+        }
+        return this.parseSubscripts(base, startLoc, true);
       }
       parseExprAtom(refExpressionErrors) {
         let node3;
@@ -15726,7 +15800,9 @@ var require_lib = __commonJS({
             node3 = this.startNode();
             this.next();
             node3.object = null;
-            const callee = node3.callee = this.parseNoCallExpr();
+            const callee = node3.callee = this.parseNoCallExpr((base) => {
+              throw this.raise(Errors.UnsupportedBind, base);
+            });
             if (callee.type === "MemberExpression") {
               return this.finishNode(node3, "BindExpression");
             } else {
@@ -15761,7 +15837,7 @@ var require_lib = __commonJS({
           case 47: {
             const lookaheadCh = this.input.codePointAt(this.nextTokenStart());
             if (isIdentifierStart(lookaheadCh) || lookaheadCh === 62) {
-              throw this.expectOnePlugin(["jsx", "flow", "typescript"]);
+              this.expectOnePlugin(["jsx", "flow", "typescript"]);
             }
             throw this.unexpected();
           }
@@ -15774,7 +15850,7 @@ var require_lib = __commonJS({
               return this.parseObjectLike(this.state.type === 6 ? 9 : 8, false, true);
             }
             if (tokenIsIdentifier(type)) {
-              if (this.isContextual(128) && this.lookaheadInLineCharCode() === 123) {
+              if (this.isContextual(128) && this.state.start !== this.classHeritageStart && this.lookaheadInLineCharCode() === 123) {
                 return this.parseModuleExpression();
               }
               const canBeArrow = this.state.potentialArrowAt === this.state.start;
@@ -15882,9 +15958,11 @@ var require_lib = __commonJS({
         const oldLabels = this.state.labels;
         this.state.labels = [];
         if (isAsync) {
+          this.expressionScope.enter(sharedExpressionScope);
           this.prodParam.enter(2);
           node3.body = this.parseBlock();
           this.prodParam.exit();
+          this.expressionScope.exit();
         } else {
           node3.body = this.parseBlock();
         }
@@ -15946,7 +16024,7 @@ var require_lib = __commonJS({
       parseImportMetaPropertyOrPhaseCall(node3) {
         this.next();
         if (this.isContextual(106) || this.isContextual(98)) {
-          const isSource = this.isContextual(106);
+          const isSource = this.match(106);
           this.expectPlugin(isSource ? "sourcePhaseImports" : "deferredImportEvaluation");
           this.next();
           node3.phase = isSource ? "source" : "defer";
@@ -16010,9 +16088,7 @@ var require_lib = __commonJS({
         this.next();
         this.expressionScope.enter(newArrowHeadScope());
         const oldMaybeInArrowParameters = this.state.maybeInArrowParameters;
-        const oldInFSharpPipelineDirectBody = this.state.inFSharpPipelineDirectBody;
         this.state.maybeInArrowParameters = true;
-        this.state.inFSharpPipelineDirectBody = false;
         const innerStartLoc = this.state.startLoc;
         const exprList = [];
         const refExpressionErrors = new ExpressionErrors();
@@ -16043,7 +16119,6 @@ var require_lib = __commonJS({
         const innerEndLoc = this.state.lastTokEndLoc;
         this.expect(11);
         this.state.maybeInArrowParameters = oldMaybeInArrowParameters;
-        this.state.inFSharpPipelineDirectBody = oldInFSharpPipelineDirectBody;
         let arrowNode = this.startNodeAt(startLoc);
         if (canBeArrow && this.shouldParseArrow(exprList) && (arrowNode = this.parseArrow(arrowNode))) {
           this.checkDestructuringPrivate(refExpressionErrors);
@@ -16094,7 +16169,9 @@ var require_lib = __commonJS({
       }
       parseNewOrNewTarget() {
         const node3 = this.startNode();
+        const isClassHeritageStart = this.state.start === this.classHeritageStart;
         this.next();
+        if (isClassHeritageStart) this.classHeritageStart = this.state.start;
         if (this.match(16)) {
           const meta = this.createIdentifier(this.startNodeAtNode(node3), "new");
           this.next();
@@ -16109,7 +16186,7 @@ var require_lib = __commonJS({
       parseNew(node3) {
         this.parseNewCallee(node3);
         if (this.eat(10)) {
-          const args = this.parseExprList(11);
+          const args = this.parseExprList(11).filter((arg) => arg !== null);
           this.toReferencedList(args);
           node3.arguments = args;
         } else {
@@ -16118,10 +16195,11 @@ var require_lib = __commonJS({
         return this.finishNode(node3, "NewExpression");
       }
       parseNewCallee(node3) {
-        const isImport = this.match(83);
-        const callee = this.parseNoCallExpr();
+        const callee = this.parseNoCallExpr((base) => {
+          this.raise(Errors.ImportCallNotNewExpression, base);
+        });
         node3.callee = callee;
-        if (isImport && callee.type === "ImportExpression" || callee.type === "Import") {
+        if (callee.type === "Import") {
           this.raise(Errors.ImportCallNotNewExpression, callee);
         }
         if (callee.type === "Super") {
@@ -16176,8 +16254,6 @@ var require_lib = __commonJS({
         if (isRecord) {
           this.expectPlugin("recordAndTuple");
         }
-        const oldInFSharpPipelineDirectBody = this.state.inFSharpPipelineDirectBody;
-        this.state.inFSharpPipelineDirectBody = false;
         let sawProto = false;
         let first = true;
         const node3 = this.startNode();
@@ -16209,7 +16285,6 @@ var require_lib = __commonJS({
           node3.properties.push(prop);
         }
         this.next();
-        this.state.inFSharpPipelineDirectBody = oldInFSharpPipelineDirectBody;
         let type = "ObjectExpression";
         if (isPattern) {
           type = "ObjectPattern";
@@ -16227,30 +16302,28 @@ var require_lib = __commonJS({
       }
       parsePropertyDefinition(refExpressionErrors) {
         let decorators = [];
+        const decoratorsStartLoc = this.state.startLoc;
         if (this.match(26)) {
           if (this.hasPlugin("decorators")) {
-            this.raise(Errors.UnsupportedPropertyDecorator, this.state.startLoc);
+            this.raise(Errors.UnsupportedPropertyDecorator, decoratorsStartLoc);
           }
           while (this.match(26)) {
             decorators.push(this.parseDecorator());
           }
         }
-        const prop = this.startNode();
-        let isAsync = false;
-        let isAccessor = false;
-        let startLoc;
         if (this.match(21)) {
           if (decorators.length) this.unexpected();
           return this.parseSpread();
         }
+        const prop = this.startNodeAt(decoratorsStartLoc);
+        let isAsync = false;
+        let isAccessor = false;
         if (decorators.length) {
           prop.decorators = decorators;
           decorators = [];
         }
         prop.method = false;
-        if (refExpressionErrors) {
-          startLoc = this.state.startLoc;
-        }
+        const startLoc = this.state.startLoc;
         let isGenerator = this.eat(55);
         this.parsePropertyNamePrefixOperator(prop);
         const containsEsc = this.state.containsEsc;
@@ -16417,20 +16490,17 @@ var require_lib = __commonJS({
         if (isTuple) {
           this.expectPlugin("recordAndTuple");
         }
-        const oldInFSharpPipelineDirectBody = this.state.inFSharpPipelineDirectBody;
-        this.state.inFSharpPipelineDirectBody = false;
         const node3 = this.startNode();
         this.next();
         node3.elements = this.parseExprList(close3, !isTuple, refExpressionErrors, node3);
-        this.state.inFSharpPipelineDirectBody = oldInFSharpPipelineDirectBody;
         return this.finishNode(node3, isTuple ? "TupleExpression" : "ArrayExpression");
       }
       parseArrowExpression(node3, params, isAsync, trailingCommaLoc) {
         this.scope.enter(514 | 4);
         let flags = functionFlags(isAsync, false);
         const hasBlockBody = this.match(5);
-        if (!hasBlockBody && this.prodParam.hasIn) {
-          flags |= 8;
+        if (!hasBlockBody) {
+          flags |= this.prodParam.currentFlags() & (8 | 16);
         }
         this.prodParam.enter(flags);
         this.initFunction(node3, isAsync);
@@ -16459,7 +16529,7 @@ var require_lib = __commonJS({
       }
       parseFunctionBody(node3, allowExpression, isMethod = false) {
         const isExpression = allowExpression && !this.match(5);
-        this.expressionScope.enter(newExpressionScope());
+        this.expressionScope.enter(sharedExpressionScope);
         if (isExpression) {
           node3.body = this.parseMaybeAssign();
           this.checkParams(node3, false, allowExpression, false);
@@ -16674,6 +16744,8 @@ var require_lib = __commonJS({
             case 14:
             case 12:
               if (!delegating) break;
+            case 58:
+              if (this.options.annexB && !delegating) break;
             default:
               argument = this.parseMaybeAssign();
           }
@@ -16686,7 +16758,7 @@ var require_lib = __commonJS({
         return this.finishNode(node3, "YieldExpression");
       }
       parseImportCall(node3) {
-        this.next();
+        this.expect(10);
         node3.source = this.parseMaybeAssignAllowIn();
         node3.options = null;
         if (this.eat(12)) {
@@ -16788,9 +16860,9 @@ var require_lib = __commonJS({
       }
       allowInAnd(callback) {
         const flags = this.prodParam.currentFlags();
-        const prodParamToSet = 8 & ~flags;
+        const prodParamToSet = (8 | 16) & ~flags;
         if (prodParamToSet) {
-          this.prodParam.enter(flags | 8);
+          this.prodParam.enter(flags | 8 | 16);
           try {
             return callback();
           } finally {
@@ -16802,8 +16874,9 @@ var require_lib = __commonJS({
       disallowInAnd(callback) {
         const flags = this.prodParam.currentFlags();
         const prodParamToClear = 8 & flags;
-        if (prodParamToClear) {
-          this.prodParam.enter(flags & ~8);
+        const prodParamToSet = 16 & ~flags;
+        if (prodParamToClear || prodParamToSet) {
+          this.prodParam.enter(flags & ~8 | 16);
           try {
             return callback();
           } finally {
@@ -16824,10 +16897,9 @@ var require_lib = __commonJS({
       parseFSharpPipelineBody(prec) {
         const startLoc = this.state.startLoc;
         this.state.potentialArrowAt = this.state.start;
-        const oldInFSharpPipelineDirectBody = this.state.inFSharpPipelineDirectBody;
-        this.state.inFSharpPipelineDirectBody = true;
+        this.prodParam.enter(this.prodParam.currentFlags() & ~16);
         const ret = this.parseExprOp(this.parseMaybeUnaryOrPrivate(), startLoc, prec);
-        this.state.inFSharpPipelineDirectBody = oldInFSharpPipelineDirectBody;
+        this.prodParam.exit();
         return ret;
       }
       parseModuleExpression() {
@@ -16877,6 +16949,7 @@ var require_lib = __commonJS({
     };
     var loneSurrogate = /[\uD800-\uDFFF]/u;
     var keywordRelationalOperator = /in(?:stanceof)?/y;
+    var keywordLikeWord = /[a-z]{2,10}/y;
     function babel7CompatTokens(tokens, input, startIndex) {
       for (let i = 0; i < tokens.length; i++) {
         const token = tokens[i];
@@ -17099,6 +17172,22 @@ var require_lib = __commonJS({
           return false;
         }
       }
+      isReservedWordOnNewLineAfterLet(pos) {
+        if (!hasNewLine(this.input, this.state.end, pos)) {
+          return false;
+        }
+        keywordLikeWord.lastIndex = pos;
+        if (!keywordLikeWord.test(this.input)) {
+          return false;
+        }
+        const end = keywordLikeWord.lastIndex;
+        const endCh = this.codePointAtPos(end);
+        if (isIdentifierChar(endCh) || endCh === 92) {
+          return false;
+        }
+        const word2 = this.input.slice(pos, end);
+        return isKeyword(word2) || isReservedWord(word2, false);
+      }
       chStartsBindingPattern(ch) {
         return ch === 91 || ch === 123;
       }
@@ -17211,6 +17300,7 @@ var require_lib = __commonJS({
               if (!this.chStartsBindingIdentifier(nextCh, next2) && nextCh !== 123) {
                 break;
               }
+              if (this.isReservedWordOnNewLineAfterLet(next2)) break;
             }
           }
           case 75: {
@@ -17639,6 +17729,7 @@ var require_lib = __commonJS({
             this.raise(Errors.LabelRedeclaration, expr, {
               labelName: maybeName
             });
+            break;
           }
         }
         const kind = tokenIsLoop(this.state.type) ? 1 : this.match(71) ? 2 : null;
@@ -17817,8 +17908,10 @@ var require_lib = __commonJS({
         this.state.maybeInArrowParameters = false;
         this.scope.enter(514);
         this.prodParam.enter(functionFlags(isAsync, node3.generator));
-        if (!isDeclaration) {
+        if (!isDeclaration && tokenIsIdentifier(this.state.type)) {
+          this.expressionScope.enter(sharedExpressionScope);
           node3.id = this.parseFunctionId();
+          this.expressionScope.exit();
         }
         this.parseFunctionParams(node3, false);
         this.withSmartMixTopicForbiddingContext(() => {
@@ -17837,7 +17930,7 @@ var require_lib = __commonJS({
       }
       parseFunctionParams(node3, isConstructor) {
         this.expect(10);
-        this.expressionScope.enter(newParameterDeclarationScope());
+        this.expressionScope.enter(parameterDeclarationScope);
         node3.params = this.parseBindingList(11, 41, 2 | (isConstructor ? 4 : 0));
         this.expressionScope.exit();
       }
@@ -17855,7 +17948,7 @@ var require_lib = __commonJS({
         return this.finishNode(node3, isStatement ? "ClassDeclaration" : "ClassExpression");
       }
       isClassProperty() {
-        return this.match(29) || this.match(13) || this.match(8);
+        return this.match(29) || this.match(13) || this.match(8) || this.match(26) && this.hasPrecedingLineBreak();
       }
       isClassMethod() {
         return this.match(10);
@@ -18134,7 +18227,7 @@ var require_lib = __commonJS({
       }
       parseInitializer(node3) {
         this.scope.enter(576 | 16);
-        this.expressionScope.enter(newExpressionScope());
+        this.expressionScope.enter(sharedExpressionScope);
         this.prodParam.enter(0);
         node3.value = this.eat(29) ? this.parseMaybeAssignAllowIn() : null;
         this.expressionScope.exit();
@@ -18157,7 +18250,12 @@ var require_lib = __commonJS({
         }
       }
       parseClassSuper(node3) {
-        node3.superClass = this.eat(81) ? this.parseExprSubscripts() : null;
+        if (this.eat(81)) {
+          this.classHeritageStart = this.state.start;
+          node3.superClass = this.parseExprSubscripts();
+        } else {
+          node3.superClass = null;
+        }
       }
       parseExport(node3, decorators) {
         const maybeDefaultIdentifier = this.parseMaybeImportPhase(node3, true);
@@ -18298,7 +18396,7 @@ var require_lib = __commonJS({
           }
           return this.parseClass(this.maybeTakeDecorators(this.parseDecorators(false), this.startNode()), true, true);
         }
-        if (this.match(75) || this.match(74) || this.isLet() || this.isUsing() || this.isAwaitUsing()) {
+        if (this.match(75) || this.match(74) || this.isLet() && !this.isReservedWordOnNewLineAfterLet(this.nextTokenStart()) || this.isUsing() || this.isAwaitUsing()) {
           throw this.raise(Errors.UnsupportedDefaultExport, this.state.startLoc);
         }
         const res = this.parseMaybeAssignAllowIn();
@@ -18309,6 +18407,9 @@ var require_lib = __commonJS({
         if (this.match(80)) {
           const node4 = this.parseClass(this.startNode(), true, false);
           return node4;
+        }
+        if (this.isContextual(101)) {
+          return this.parseVarStatement(this.startNode(), "let");
         }
         return this.parseStatementListItem();
       }
@@ -18323,7 +18424,7 @@ var require_lib = __commonJS({
           if ((type === 131 || type === 130) && !this.state.containsEsc) {
             const next3 = this.nextTokenStart();
             const nextChar = this.input.charCodeAt(next3);
-            if (nextChar === 123 || this.chStartsBindingIdentifier(nextChar, next3) && !this.input.startsWith("from", next3)) {
+            if (nextChar === 123 || this.chStartsBindingIdentifier(nextChar, next3) && !this.isUnparsedContextual(next3, "from")) {
               this.expectOnePlugin(["flow", "typescript"]);
               return false;
             }
@@ -18402,7 +18503,8 @@ var require_lib = __commonJS({
                 if (local.type !== "Identifier") {
                   this.raise(Errors.ExportBindingIsString, specifier, {
                     localName: local.value,
-                    exportName
+                    exportName,
+                    typeModifierIn: node3.exportKind === "type" ? "declaration" : specifier.exportKind === "type" ? "specifier" : void 0
                   });
                 } else {
                   this.checkReservedWord(local.name, local.loc.start, true, false);
@@ -18519,11 +18621,11 @@ var require_lib = __commonJS({
         const singleBindingType = specifiers.length === 1 ? specifiers[0].type : null;
         if (node3.phase === "source") {
           if (singleBindingType !== "ImportDefaultSpecifier") {
-            this.raise(Errors.SourcePhaseImportRequiresDefault, specifiers[0].loc.start);
+            this.raise(Errors.SourcePhaseImportRequiresDefault, node3.loc.start);
           }
         } else if (node3.phase === "defer") {
           if (singleBindingType !== "ImportNamespaceSpecifier") {
-            this.raise(Errors.DeferImportRequiresNamespace, specifiers[0].loc.start);
+            this.raise(Errors.DeferImportRequiresNamespace, node3.loc.start);
           }
         } else if (node3.module) {
           var _node$assertions;
@@ -18578,7 +18680,7 @@ var require_lib = __commonJS({
         } else if (phase === "defer") {
           this.expectPlugin("deferredImportEvaluation", loc);
           node3.phase = "defer";
-        } else if (this.hasPlugin("sourcePhaseImports")) {
+        } else if (this.hasPlugin("sourcePhaseImports") || this.hasPlugin("deferredImportEvaluation")) {
           node3.phase = null;
         }
       }
@@ -18944,6 +19046,51 @@ var require_lib = __commonJS({
     function tsIsVarianceAnnotations(modifier) {
       return modifier === "in" || modifier === "out";
     }
+    function tsIsTypeCast(node3) {
+      switch (node3.type) {
+        case "TSAsExpression":
+        case "TSSatisfiesExpression":
+        case "TSNonNullExpression":
+        case "TSTypeAssertion":
+          return true;
+        default:
+          return false;
+      }
+    }
+    function tsIsInvalidArrowParamsError(error, returnTypeStart) {
+      if (error.pos >= returnTypeStart) return false;
+      switch (error.reasonCode) {
+        case "AwaitBindingIdentifier":
+        case "AwaitExpressionFormalParameter":
+        case "IllegalLanguageModeDirective":
+        case "ParamDupe":
+        case "StrictEvalArgumentsBinding":
+        case "VarRedeclaration":
+        case "YieldInParameter":
+          return false;
+        default:
+          return true;
+      }
+    }
+    function tsHasUnambiguousArrowParams(params) {
+      var _first, _first2, _first3;
+      if (!(params != null && params.length)) return true;
+      let first = params[0];
+      if (((_first = first) == null ? void 0 : _first.type) === "AssignmentPattern" || ((_first2 = first) == null ? void 0 : _first2.type) === "AssignmentExpression") {
+        first = first.left;
+      }
+      switch ((_first3 = first) == null ? void 0 : _first3.type) {
+        case "RestElement":
+        case "SpreadElement":
+          return true;
+        case "TSTypeCastExpression":
+          return first.expression.type === "Identifier" || first.expression.type === "ThisExpression";
+        case "Identifier":
+          return !!first.typeAnnotation || !!first.optional;
+        default:
+          return false;
+      }
+    }
     var typescript = (superClass) => class TypeScriptParserMixin extends superClass {
       constructor(...args) {
         super(...args);
@@ -18962,6 +19109,7 @@ var require_lib = __commonJS({
           disallowedModifiers: ["public", "private", "protected", "readonly", "declare", "abstract", "override"],
           errorTemplate: TSErrors.InvalidModifierOnTypeParameter
         });
+        this.tsArrowReturnTypeAt = /* @__PURE__ */ new Map();
       }
       getScopeHandler() {
         return TypeScriptScopeHandler;
@@ -19646,7 +19794,12 @@ var require_lib = __commonJS({
               if (nextToken.type !== 136 && nextToken.type !== 137) {
                 this.unexpected();
               }
-              node3.literal = this.parseMaybeUnary();
+              const unary = this.startNode();
+              this.next();
+              unary.operator = "-";
+              unary.prefix = true;
+              unary.argument = nextToken.type === 136 ? this.parseNumericLiteral(this.state.value) : this.parseBigIntLiteral(this.state.value);
+              node3.literal = this.finishNode(unary, "UnaryExpression");
               return this.finishNode(node3, "TSLiteralType");
             }
             break;
@@ -19774,28 +19927,23 @@ var require_lib = __commonJS({
           this.next();
           return true;
         }
-        if (this.match(5)) {
+        const isObjectPattern = this.match(5);
+        if (isObjectPattern || this.match(0)) {
+          if (!isObjectPattern) this.next();
           const {
             errors
           } = this.state;
           const previousErrorCount = errors.length;
+          const scopeStacksSnapshot = this.snapshotScopeStacks();
           try {
-            this.parseObjectLike(8, true);
+            if (isObjectPattern) {
+              this.parseObjectLike(8, true);
+            } else {
+              super.parseBindingList(3, 93, 1);
+            }
             return errors.length === previousErrorCount;
           } catch (_unused) {
-            return false;
-          }
-        }
-        if (this.match(0)) {
-          this.next();
-          const {
-            errors
-          } = this.state;
-          const previousErrorCount = errors.length;
-          try {
-            super.parseBindingList(3, 93, 1);
-            return errors.length === previousErrorCount;
-          } catch (_unused2) {
+            this.restoreScopeStacks(scopeStacksSnapshot);
             return false;
           }
         }
@@ -20290,12 +20438,18 @@ var require_lib = __commonJS({
           node3.typeParameters = this.tsParseTypeParameters(this.tsParseConstModifier);
           super.parseFunctionParams(node3);
           node3.returnType = this.tsTryParseTypeOrTypePredicateAnnotation();
+          const arrowStartPos = this.offsetToSourcePos(startLoc.index);
+          if (node3.returnType && this.match(19) && this.tsIsArrowReturnTypeRestrictedAt(arrowStartPos)) {
+            this.tsArrowReturnTypeAt.set(arrowStartPos, node3.returnType.start);
+          }
           this.expect(19);
           return node3;
         });
         this.state.maybeInArrowParameters = oldMaybeInArrowParameters;
         if (!res) return;
-        return super.parseArrowExpression(res, null, true);
+        const startPos = this.offsetToSourcePos(startLoc.index);
+        const parse6 = () => res.returnType && this.tsIsArrowReturnTypeRestrictedAt(startPos) ? this.tsParseWithDeferredArrowErrors(() => super.parseArrowExpression(res, null, true)) : super.parseArrowExpression(res, null, true);
+        return this.tsIsArrowReturnTypeRestrictedAt(startPos) ? this.tsParseWithRestrictedArrowReturnType(parse6, this.hasPlugin("jsx") || this.state.tsArrowReturnTypeAllowed) : parse6();
       }
       tsParseTypeArgumentsInExpression() {
         if (this.reScan_lt() !== 47) return;
@@ -20433,7 +20587,8 @@ var require_lib = __commonJS({
         }
         if (this.match(47) || this.match(51)) {
           let missingParenErrorLoc;
-          const result = this.tsTryParseAndCatch(() => {
+          let parsingAsyncArrow = true;
+          const parseAttempt = () => {
             if (!noCalls && this.atPossibleAsyncArrow(base)) {
               const asyncArrowFn = this.tsTryParseGenericAsyncArrowFunction(startLoc);
               if (asyncArrowFn) {
@@ -20441,6 +20596,7 @@ var require_lib = __commonJS({
                 return asyncArrowFn;
               }
             }
+            parsingAsyncArrow = false;
             const typeArguments = this.tsParseTypeArgumentsInExpression();
             if (!typeArguments) return;
             if (isOptionalCall && !this.match(10)) {
@@ -20471,7 +20627,13 @@ var require_lib = __commonJS({
             node3.expression = base;
             node3.typeParameters = typeArguments;
             return this.finishNode(node3, "TSInstantiationExpression");
-          });
+          };
+          const attempt = this.tryParse((abort) => parseAttempt() || abort());
+          if (attempt.thrown && parsingAsyncArrow && this.tsShouldKeepArrowErrorAt(attempt.error, this.offsetToSourcePos(startLoc.index))) {
+            throw attempt.error;
+          }
+          const result = attempt.node;
+          if (result && attempt.error) this.state = attempt.failState;
           if (missingParenErrorLoc) {
             this.unexpected(missingParenErrorLoc, 10);
           }
@@ -20812,7 +20974,35 @@ var require_lib = __commonJS({
             return expr;
           }
         }
-        return super.parseConditional(expr, startLoc, refExpressionErrors);
+        const startPos = this.offsetToSourcePos(startLoc.index);
+        const isRestricted = this.tsIsArrowReturnTypeRestrictedAt(startPos);
+        const allowsReturnType = isRestricted && this.state.tsArrowReturnTypeAllowed;
+        this.next();
+        const node3 = this.startNodeAt(startLoc);
+        node3.test = expr;
+        node3.consequent = this.tsParseWithRestrictedArrowReturnType(() => this.parseMaybeAssignAllowIn());
+        this.expect(14);
+        node3.alternate = isRestricted ? this.tsParseWithRestrictedArrowReturnType(() => this.parseMaybeAssign(), allowsReturnType) : this.parseMaybeAssign();
+        return this.finishNode(node3, "ConditionalExpression");
+      }
+      tsIsArrowReturnTypeRestrictedAt(sourcePos) {
+        return this.state.tsArrowReturnTypeRestrictionAt === sourcePos;
+      }
+      tsRestrictArrowReturnTypeAt(sourcePos, allowsReturnType, genericParams = false) {
+        this.state.tsArrowReturnTypeRestrictionAt = sourcePos;
+        this.state.tsArrowReturnTypeAllowed = allowsReturnType;
+        this.state.tsGenericArrowParams = genericParams;
+      }
+      tsParseWithRestrictedArrowReturnType(parse6, allowsReturnType = false, genericParams = false) {
+        const oldAllowed = this.state.tsArrowReturnTypeAllowed;
+        const oldGeneric = this.state.tsGenericArrowParams;
+        const oldStart = this.state.tsArrowReturnTypeRestrictionAt;
+        this.tsRestrictArrowReturnTypeAt(this.state.start, allowsReturnType, genericParams);
+        const result = parse6();
+        this.state.tsArrowReturnTypeRestrictionAt = oldStart;
+        this.state.tsArrowReturnTypeAllowed = oldAllowed;
+        this.state.tsGenericArrowParams = oldGeneric;
+        return result;
       }
       parseParenItem(node3, startLoc) {
         const newNode = super.parseParenItem(node3, startLoc);
@@ -20971,13 +21161,82 @@ var require_lib = __commonJS({
           this.resetEndLocation(decl.id);
         }
       }
-      parseAsyncArrowFromCallExpression(node3, call) {
-        if (this.match(14)) {
-          node3.returnType = this.tsParseTypeAnnotation();
-        }
-        return super.parseAsyncArrowFromCallExpression(node3, call);
-      }
       parseMaybeAssign(refExpressionErrors, afterLeftParse) {
+        const startPos = this.state.start;
+        if (!this.tsIsArrowReturnTypeRestrictedAt(startPos)) {
+          return this.tsParseMaybeAssign(refExpressionErrors, afterLeftParse);
+        }
+        const oldStart = this.state.tsArrowReturnTypeRestrictionAt;
+        const oldAllowed = this.state.tsArrowReturnTypeAllowed;
+        const oldGeneric = this.state.tsGenericArrowParams;
+        const node3 = this.match(10) || this.match(47) || this.isContextual(96) ? this.tsParseMaybeArrowWithRestrictedReturnType(startPos, refExpressionErrors, afterLeftParse) : this.tsParseMaybeAssign(refExpressionErrors, afterLeftParse);
+        this.state.tsArrowReturnTypeRestrictionAt = oldStart;
+        this.state.tsArrowReturnTypeAllowed = oldAllowed;
+        this.state.tsGenericArrowParams = oldGeneric;
+        return node3;
+      }
+      tsParseWithDeferredArrowErrors(parse6) {
+        if (this.optionFlags & 2048) return parse6();
+        this.optionFlags |= 2048;
+        try {
+          return parse6();
+        } finally {
+          this.optionFlags &= ~2048;
+        }
+      }
+      tsShouldKeepArrowErrorAt(error, startPos) {
+        if (!this.tsIsArrowReturnTypeRestrictedAt(startPos)) return false;
+        const returnTypeStart = this.tsArrowReturnTypeAt.get(startPos);
+        return returnTypeStart !== void 0 && !tsIsInvalidArrowParamsError(error, returnTypeStart);
+      }
+      tsParseMaybeArrowWithRestrictedReturnType(startPos, refExpressionErrors, afterLeftParse) {
+        if (!this.noArrowAt.has(startPos)) {
+          const allowsReturnType = this.state.tsArrowReturnTypeAllowed;
+          const parse6 = () => this.tsParseMaybeAssign(refExpressionErrors, afterLeftParse);
+          let state = this.state.clone();
+          const {
+            tokensLength
+          } = state;
+          this.tsArrowReturnTypeAt.delete(startPos);
+          let result = this.tryParse(parse6, state);
+          const returnTypeStart = this.tsArrowReturnTypeAt.get(startPos);
+          if (result.thrown && returnTypeStart !== void 0 && !tsIsInvalidArrowParamsError(result.error, returnTypeStart) && !(this.optionFlags & 2048)) {
+            state = this.state.clone();
+            this.optionFlags |= 2048;
+            try {
+              result = this.tryParse(parse6, state);
+            } finally {
+              this.optionFlags &= ~2048;
+            }
+          }
+          if (result.thrown) {
+            if (!this.tsArrowReturnTypeAt.has(startPos)) throw result.error;
+          } else {
+            var _node$extra2;
+            if (result.error) this.state = result.failState;
+            const node3 = result.node;
+            if (node3.type !== "ArrowFunctionExpression" || !node3.returnType || (_node$extra2 = node3.extra) != null && _node$extra2.parenthesized) {
+              return node3;
+            }
+            const {
+              start
+            } = node3.returnType;
+            const hasInvalidParams = result.error != null && this.state.errors.slice(state.errors.length).some((error) => tsIsInvalidArrowParamsError(error, start));
+            const isUnambiguous = node3.typeParameters ? this.hasPlugin("jsx") : tsHasUnambiguousArrowParams(node3.params);
+            if (!hasInvalidParams && (allowsReturnType || this.match(14)) || isUnambiguous && !(hasInvalidParams && node3.async)) {
+              if (result.error && !(this.optionFlags & 2048)) {
+                throw result.error;
+              }
+              return node3;
+            }
+          }
+          this.noArrowAt.add(startPos);
+          this.state = state;
+          this.state.tokensLength = tokensLength;
+        }
+        return this.tsParseMaybeAssign(refExpressionErrors, afterLeftParse);
+      }
+      tsParseMaybeAssign(refExpressionErrors, afterLeftParse) {
         var _jsx, _jsx2, _typeCast, _jsx3, _typeCast2;
         let state;
         let jsx2;
@@ -21001,8 +21260,26 @@ var require_lib = __commonJS({
         let typeParameters;
         const arrow = this.tryParse((abort) => {
           var _expr$extra, _typeParameters;
+          const startPos = this.state.start;
+          if (this.noArrowAt.has(startPos)) abort();
+          const allowsReturnType = !this.match(47) || this.state.tsArrowReturnTypeAllowed;
+          const isRestricted = this.tsIsArrowReturnTypeRestrictedAt(startPos);
           typeParameters = this.tsParseTypeParameters(this.tsParseConstModifier);
-          const expr = super.parseMaybeAssign(refExpressionErrors, afterLeftParse);
+          let expr;
+          if (isRestricted) {
+            const paramsStartPos = this.state.start;
+            this.tsArrowReturnTypeAt.delete(paramsStartPos);
+            try {
+              expr = this.tsParseWithRestrictedArrowReturnType(() => super.parseMaybeAssign(refExpressionErrors, afterLeftParse), allowsReturnType, true);
+            } finally {
+              const returnTypeStart = this.tsArrowReturnTypeAt.get(paramsStartPos);
+              if (returnTypeStart !== void 0) {
+                this.tsArrowReturnTypeAt.set(startPos, returnTypeStart);
+              }
+            }
+          } else {
+            expr = super.parseMaybeAssign(refExpressionErrors, afterLeftParse);
+          }
           if (expr.type !== "ArrowFunctionExpression" || (_expr$extra = expr.extra) != null && _expr$extra.parenthesized) {
             abort();
           }
@@ -21012,6 +21289,15 @@ var require_lib = __commonJS({
           expr.typeParameters = typeParameters;
           return expr;
         }, state);
+        if (jsx2 && arrow.node && arrow.error && !(this.optionFlags & 2048)) {
+          throw arrow.error;
+        }
+        if (arrow.error && this.tsShouldKeepArrowErrorAt(arrow.error, state.start)) {
+          if (!arrow.node) throw arrow.error;
+          this.state = arrow.failState;
+          if (typeParameters) this.reportReservedArrowTypeParam(typeParameters);
+          return arrow.node;
+        }
         if (!arrow.error && !arrow.aborted) {
           if (typeParameters) this.reportReservedArrowTypeParam(typeParameters);
           return arrow.node;
@@ -21037,8 +21323,8 @@ var require_lib = __commonJS({
         throw ((_jsx3 = jsx2) == null ? void 0 : _jsx3.error) || arrow.error || ((_typeCast2 = typeCast) == null ? void 0 : _typeCast2.error);
       }
       reportReservedArrowTypeParam(node3) {
-        var _node$extra2;
-        if (node3.params.length === 1 && !node3.params[0].constraint && !((_node$extra2 = node3.extra) != null && _node$extra2.trailingComma) && this.getPluginOption("typescript", "disallowAmbiguousJSXLike")) {
+        var _node$extra3;
+        if (node3.params.length === 1 && !node3.params[0].constraint && !((_node$extra3 = node3.extra) != null && _node$extra3.trailingComma) && this.getPluginOption("typescript", "disallowAmbiguousJSXLike")) {
           this.raise(TSErrors.ReservedArrowTypeParam, node3);
         }
       }
@@ -21050,6 +21336,9 @@ var require_lib = __commonJS({
       }
       parseArrow(node3) {
         if (this.match(14)) {
+          const startPos = this.offsetToSourcePos(node3.start);
+          if (this.noArrowAt.has(startPos)) return;
+          const returnTypeStart = this.sourceToOffsetPos(this.state.start);
           const result = this.tryParse((abort) => {
             const returnType = this.tsParseTypeOrTypePredicateAnnotation(14);
             if (this.canInsertSemicolon() || !this.match(19)) abort();
@@ -21059,6 +21348,9 @@ var require_lib = __commonJS({
           if (!result.thrown) {
             if (result.error) this.state = result.failState;
             node3.returnType = result.node;
+            if (this.tsIsArrowReturnTypeRestrictedAt(startPos)) {
+              this.tsArrowReturnTypeAt.set(startPos, returnTypeStart);
+            }
           }
         }
         return super.parseArrow(node3);
@@ -21083,20 +21375,18 @@ var require_lib = __commonJS({
         }
       }
       toAssignable(node3, isLHS = false) {
+        if (tsIsTypeCast(node3)) {
+          if (isLHS) {
+            this.expressionScope.recordArrowParameterBindingError(TSErrors.UnexpectedTypeCastInParameter, node3);
+          } else {
+            this.raiseOnce(TSErrors.UnexpectedTypeCastInParameter, node3);
+          }
+          this.toAssignable(node3.expression, isLHS);
+          return;
+        }
         switch (node3.type) {
           case "ParenthesizedExpression":
             this.toAssignableParenthesizedExpression(node3, isLHS);
-            break;
-          case "TSAsExpression":
-          case "TSSatisfiesExpression":
-          case "TSNonNullExpression":
-          case "TSTypeAssertion":
-            if (isLHS) {
-              this.expressionScope.recordArrowParameterBindingError(TSErrors.UnexpectedTypeCastInParameter, node3);
-            } else {
-              this.raise(TSErrors.UnexpectedTypeCastInParameter, node3);
-            }
-            this.toAssignable(node3.expression, isLHS);
             break;
           case "AssignmentExpression":
             if (!isLHS && node3.left.type === "TSTypeCastExpression") {
@@ -21107,28 +21397,17 @@ var require_lib = __commonJS({
         }
       }
       toAssignableParenthesizedExpression(node3, isLHS) {
-        switch (node3.expression.type) {
-          case "TSAsExpression":
-          case "TSSatisfiesExpression":
-          case "TSNonNullExpression":
-          case "TSTypeAssertion":
-          case "ParenthesizedExpression":
-            this.toAssignable(node3.expression, isLHS);
-            break;
-          default:
-            super.toAssignable(node3, isLHS);
+        if (tsIsTypeCast(node3.expression) || node3.expression.type === "ParenthesizedExpression") {
+          this.toAssignable(node3.expression, isLHS);
+        } else {
+          super.toAssignable(node3, isLHS);
         }
       }
       checkToRestConversion(node3, allowPattern) {
-        switch (node3.type) {
-          case "TSAsExpression":
-          case "TSSatisfiesExpression":
-          case "TSTypeAssertion":
-          case "TSNonNullExpression":
-            this.checkToRestConversion(node3.expression, false);
-            break;
-          default:
-            super.checkToRestConversion(node3, allowPattern);
+        if (tsIsTypeCast(node3)) {
+          this.checkToRestConversion(node3.expression, false);
+        } else {
+          super.checkToRestConversion(node3, allowPattern);
         }
       }
       isValidLVal(type, disallowCallExpression, isUnparenthesizedInAssign, binding) {
@@ -21239,8 +21518,46 @@ var require_lib = __commonJS({
         }
         return super.shouldParseArrow(params);
       }
-      shouldParseAsyncArrow() {
-        return this.match(14) || super.shouldParseAsyncArrow();
+      parseAsyncArrowHead(startLoc) {
+        if (!this.match(14)) return super.parseAsyncArrowHead(startLoc);
+        const returnTypeStart = this.sourceToOffsetPos(this.state.start);
+        const result = this.tryParse((abort) => {
+          const returnType = this.tsParseTypeAnnotation();
+          if (!this.match(19)) abort();
+          return returnType;
+        });
+        if (result.aborted || result.thrown) return void 0;
+        if (result.error) this.state = result.failState;
+        const startPos = this.offsetToSourcePos(startLoc.index);
+        if (this.tsIsArrowReturnTypeRestrictedAt(startPos)) {
+          this.tsArrowReturnTypeAt.set(startPos, returnTypeStart);
+        }
+        const node3 = this.startNodeAt(startLoc);
+        node3.returnType = result.node;
+        return node3;
+      }
+      atPossibleAsyncArrow(base) {
+        return super.atPossibleAsyncArrow(base) && !this.noArrowAt.has(this.offsetToSourcePos(base.start));
+      }
+      parseMaybeConditional(refExpressionErrors) {
+        if (!this.tsIsArrowReturnTypeRestrictedAt(this.state.start)) {
+          return super.parseMaybeConditional(refExpressionErrors);
+        }
+        const allowsReturnType = this.state.tsArrowReturnTypeAllowed;
+        const expr = super.parseMaybeConditional(refExpressionErrors);
+        if (tokenIsAssignment(this.state.type)) {
+          this.tsRestrictArrowReturnTypeAt(this.nextTokenStart(), allowsReturnType);
+        }
+        return expr;
+      }
+      parseArrowExpression(node3, params, isAsync, trailingCommaLoc) {
+        const startPos = this.offsetToSourcePos(node3.start);
+        if (this.tsIsArrowReturnTypeRestrictedAt(startPos)) {
+          const genericParams = this.state.tsGenericArrowParams;
+          const parse6 = () => super.parseArrowExpression(node3, params, isAsync, trailingCommaLoc);
+          return this.tsParseWithRestrictedArrowReturnType(genericParams && node3.returnType ? () => this.tsParseWithDeferredArrowErrors(parse6) : parse6, this.state.tsArrowReturnTypeAllowed || !genericParams && tsHasUnambiguousArrowParams(params));
+        }
+        return super.parseArrowExpression(node3, params, isAsync, trailingCommaLoc);
       }
       canHaveLeadingDecorator() {
         return super.canHaveLeadingDecorator() || this.isAbstractClass();
@@ -21371,7 +21688,7 @@ var require_lib = __commonJS({
           const firstAs = this.parseIdentifier();
           if (this.isContextual(94)) {
             const secondAs = this.parseIdentifier();
-            if (tokenIsKeywordOrIdentifier(this.state.type)) {
+            if (isImport ? tokenIsKeywordOrIdentifier(this.state.type) : this.tsIsStartOfModuleExportName()) {
               hasTypeSpecifier = true;
               leftOfAs = firstAs;
               rightOfAs = isImport ? this.parseIdentifier() : this.parseModuleExportName();
@@ -21380,16 +21697,16 @@ var require_lib = __commonJS({
               rightOfAs = secondAs;
               canParseAsKeyword = false;
             }
-          } else if (tokenIsKeywordOrIdentifier(this.state.type)) {
+          } else if (isImport ? tokenIsKeywordOrIdentifier(this.state.type) : this.tsIsStartOfModuleExportName()) {
             canParseAsKeyword = false;
             rightOfAs = isImport ? this.parseIdentifier() : this.parseModuleExportName();
           } else {
             hasTypeSpecifier = true;
             leftOfAs = firstAs;
           }
-        } else if (tokenIsKeywordOrIdentifier(this.state.type)) {
+        } else if (this.tsIsStartOfModuleExportName()) {
           hasTypeSpecifier = true;
-          if (isImport) {
+          if (isImport && !this.match(135)) {
             leftOfAs = this.parseIdentifier(true);
             if (!this.isContextual(94)) {
               this.checkReservedWord(leftOfAs.name, leftOfAs.loc.start, true, true);
@@ -21409,11 +21726,19 @@ var require_lib = __commonJS({
           node3[rightOfAsKey] = isImport ? this.parseIdentifier() : this.parseModuleExportName();
         }
         if (!node3[rightOfAsKey]) {
-          node3[rightOfAsKey] = this.cloneIdentifier(node3[leftOfAsKey]);
+          if (isImport && node3[leftOfAsKey].type !== "Identifier") {
+            throw this.raise(Errors.ImportBindingIsString, node3, {
+              importName: node3[leftOfAsKey].value
+            });
+          }
+          node3[rightOfAsKey] = node3[leftOfAsKey].type !== "Identifier" ? this.cloneStringLiteral(node3[leftOfAsKey]) : this.cloneIdentifier(node3[leftOfAsKey]);
         }
         if (isImport) {
           this.checkIdentifier(node3[rightOfAsKey], hasTypeSpecifier ? 4098 : 4096);
         }
+      }
+      tsIsStartOfModuleExportName() {
+        return tokenIsKeywordOrIdentifier(this.state.type) || this.match(135);
       }
       fillOptionalPropertiesForTSESLint(node3) {
         var _node$phase, _node$directive, _node$decorators, _node$optional, _node$typeAnnotation, _node$accessibility, _node$decorators2, _node$override, _node$readonly, _node$static, _node$declare, _node$returnType, _node$typeParameters, _node$optional2, _node$optional3, _node$accessibility2, _node$readonly2, _node$static2, _node$declare2, _node$definite, _node$readonly3, _node$typeAnnotation2, _node$accessibility3, _node$decorators3, _node$override2, _node$optional4, _node$id, _node$abstract, _node$declare3, _node$decorators4, _node$implements, _node$superTypeArgume, _node$typeParameters2, _node$declare4, _node$definite2, _node$const, _node$declare5, _node$computed, _node$qualifier, _node$options, _node$declare6, _node$extends, _node$optional5, _node$readonly4, _node$declare7, _node$global, _node$const2, _node$in, _node$out;
@@ -21799,7 +22124,9 @@ var require_lib = __commonJS({
         node3.specifiers = [];
         if (!this.isContextual(99) && !this.match(12)) {
           node3.source = this.finishPlaceholder(placeholder, "StringLiteral");
+          this.maybeParseImportAttributes(node3);
           this.semicolon();
+          this.sawUnambiguousESM = true;
           return this.finishNode(node3, "ImportDeclaration");
         }
         const specifier = this.startNodeAtNode(placeholder);
@@ -21810,9 +22137,7 @@ var require_lib = __commonJS({
           if (!hasStarImport) this.parseNamedImportSpecifiers(node3);
         }
         this.expectContextual(99);
-        node3.source = this.parseImportSource();
-        this.semicolon();
-        return this.finishNode(node3, "ImportDeclaration");
+        return super.parseImportSourceAndAttributes(node3);
       }
       parseImportSource() {
         return this.parsePlaceholder("StringLiteral") || super.parseImportSource();
