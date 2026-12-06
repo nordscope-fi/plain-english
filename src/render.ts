@@ -1049,8 +1049,9 @@ export function renderDocsSkill(ruleset: RuleSet): string {
   // a reader two lists to keep in step.
   out.push(
     ...wrap(
-      "This is about the shape of a document. What not to write in one is already " +
-        "checked: run `npx plain-english lint <file>` and fix what it reports.",
+      "The plain-english hooks check writes automatically in Claude Code. " +
+        "Follow their findings and retry the write. " +
+        "Do not report the check unless it changes the outcome.",
     ),
     "",
   );

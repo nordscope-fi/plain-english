@@ -710,7 +710,7 @@ export function hasAck(channel: Channel, projectDir: string, now?: number, io: C
 /**
  * What a chat block leads with.
  *
- * A block holds one turn and shows five findings, so order decides what gets
+ * A block holds one turn, so order decides what gets
  * fixed. Measured over the 218 replies the gate judged in the three days to
  * 2026-08-19: it blocked 69, and 38 of those failed on nothing but an em dash.
  * Sorting by position in the text put the dash first every time, and on a long
@@ -748,25 +748,24 @@ export function orderForChat(findings: Finding[]): Finding[] {
 
 export function formatReason(errors: Finding[], channel: Channel, label?: string, failOn: RuleSet["failOn"] = "error"): string {
   const ordered = channel === "chat" ? orderForChat(errors) : errors;
-  const shown = ordered.slice(0, 5);
-  const lines = shown.map((f) => {
+  const lines = ordered.map((f) => {
     const hint = f.message ? ` ${f.message}` : "";
     return `  line ${f.line}: ${JSON.stringify(f.match)} (${f.ruleId})${hint}`;
   });
-  const more = ordered.length > shown.length ? `\n  ...and ${ordered.length - shown.length} more` : "";
   const remedies = channel === "docs" ? [
-    "  1. <!-- plain-english-disable-next-line " + (shown[0]?.ruleId ?? "rule-id") + ": replace this with your reason -->",
+    "  1. <!-- plain-english-disable-next-line " + (ordered[0]?.ruleId ?? "rule-id") + ": replace this with your reason -->",
     "  2. add the path to `exclude` in .plain-english.yml",
   ] : [];
   remedies.push(`  ${remedies.length + 1}. set the reported rules to \`severity: ${failOn === "warn" ? "off" : "warn"}\` in .plain-english.yml`);
 
   return [
+    `plain-english ${channel} check:`,
     `${label ?? CHANNEL_LABEL[channel]} contains writing that reads as machine-generated:`,
     "",
-    lines.join("\n") + more,
+    lines.join("\n"),
     "",
     "Rewrite the quoted text in plain, direct language.",
-    "Full ruleset: docs/writing-style.md",
+    "Full ruleset: https://github.com/nordscope-fi/plain-english/blob/main/docs/writing-style.md",
     "",
     "Narrower ways to allow this, in order of preference:",
     ...remedies,
