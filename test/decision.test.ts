@@ -22,7 +22,7 @@ function docsWrite(dir: string, content: string) {
 
 const emit = (d: ReturnType<typeof decide>) => claudeCode.emit(d).stdout;
 
-describe("advisory is the default", () => {
+describe("command-line checks stay advisory", () => {
   it("the built-in ruleset does not block", () => {
     expect(loadDefault().failOn).toBe("never");
   });
@@ -49,7 +49,31 @@ describe("advisory is the default", () => {
   });
 });
 
-describe("strict mode is opt-in", () => {
+describe("agent writes refuse by default", () => {
+  it("denies a Markdown write with no project config", () => {
+    const dir = mkdtempSync(resolve(tmpdir(), "pe-default-"));
+    const d = decide(docsWrite(dir, `a ${EM} b`), "docs", { projectDir: dir });
+    expect(d.decision).toBe("deny");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("denies when project config leaves its threshold unset", () => {
+    const dir = mkdtempSync(resolve(tmpdir(), "pe-default-"));
+    writeFileSync(resolve(dir, ".plain-english.yml"), "version: 1\nextends: default\n");
+    expect(decide(docsWrite(dir, `a ${EM} b`), "docs", { projectDir: dir }).decision).toBe("deny");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("preserves an explicitly advisory inherited config", () => {
+    const dir = mkdtempSync(resolve(tmpdir(), "pe-default-"));
+    writeFileSync(resolve(dir, "base.yml"), "version: 1\nextends: default\nfailOn: never\n");
+    writeFileSync(resolve(dir, ".plain-english.yml"), "version: 1\nextends: base.yml\n");
+    expect(decide(docsWrite(dir, `a ${EM} b`), "docs", { projectDir: dir }).decision).toBe("ask");
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("explicit thresholds", () => {
   it("denies when failOn is error", () => {
     const dir = mkdtempSync(resolve(tmpdir(), "pe-dec-"));
     const d = decide(docsWrite(dir, `a ${EM} b`), "docs", {
@@ -98,7 +122,8 @@ describe("init emits permission-rule scoping", () => {
     const dir = mkdtempSync(resolve(tmpdir(), "pe-init-cfg-"));
     init({ root: dir });
     const cfg = readFileSync(resolve(dir, ".plain-english.yml"), "utf8");
-    expect(cfg).toContain("failOn: never");
+    expect(cfg).not.toContain("failOn: never");
+    expect(decide(docsWrite(dir, `a ${EM} b`), "docs", { projectDir: dir }).decision).toBe("deny");
     rmSync(dir, { recursive: true, force: true });
   });
 });
