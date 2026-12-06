@@ -27,7 +27,11 @@ function launch(args, native = false) {
 }
 if (process.argv.includes('--ready')) {
   const probe = launch([...common, '--plugin-dir', plugin, '/judgeprobe ready'], true);
-  if (!probe.answer?.ready) throw new Error('Native command did not return its readiness marker. No benchmark was run.');
+  if (!probe.answer?.ready) {
+    console.log(JSON.stringify({ diagnostic: probe.text, kind: probe.envelope?.type,
+      turns: probe.envelope?.num_turns, reportedCostUsd: probe.envelope?.total_cost_usd }));
+    throw new Error('Native command did not return its readiness marker. No benchmark was run.');
+  }
   writeFileSync(resolve(output, 'ready.json'), JSON.stringify({ ready: true, elapsedMs: probe.elapsedMs }));
   console.log(JSON.stringify({ ready: true, elapsedMs: probe.elapsedMs }));
 } else {
