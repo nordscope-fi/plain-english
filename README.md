@@ -118,7 +118,7 @@ integration can run.
 To ask for the model check during a document scan, run:
 
 ```bash
-npx plain-english lint draft.md --model
+npm run prose -- lint draft.md --model
 ```
 
 `--model` submits the selected Markdown draft, including code examples and quoted
