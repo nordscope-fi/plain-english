@@ -123,13 +123,15 @@ cases:
     text: "The build failed － the cache was stale."
 
   - name: "zero-width space inside a word does not hide it"
-    expect: block
+    expect: pass
     rule: furthermore
+    warns: [furthermore]
     text: "Fur​thermore, the cache was stale."
 
   - name: "non-breaking hyphen is treated as a hyphen"
-    expect: block
+    expect: pass
     rule: load-bearing
+    warns: [load-bearing]
     text: "That default is load‑bearing for the pipeline."
 
   - name: "an entity inside a code fence is still not scanned"
@@ -143,44 +145,52 @@ cases:
   # Stock transitions
   # ==========================================================================
 
-  - name: "furthermore blocks"
-    expect: block
+  - name: "furthermore warns"
+    expect: pass
     rule: furthermore
+    warns: [furthermore]
     text: "Furthermore, the cache was stale."
 
-  - name: "moreover blocks"
-    expect: block
+  - name: "moreover warns"
+    expect: pass
     rule: moreover
+    warns: [moreover]
     text: "Moreover, the cache was stale."
 
-  - name: "in conclusion blocks"
-    expect: block
+  - name: "in conclusion warns"
+    expect: pass
     rule: in-conclusion
+    warns: [in-conclusion]
     text: "In conclusion, the migration worked."
 
-  - name: "it is worth noting blocks"
-    expect: block
+  - name: "it is worth noting warns"
+    expect: pass
     rule: worth-noting
+    warns: [worth-noting]
     text: "It's worth noting that the cache was stale."
 
-  - name: "it is important to note blocks"
-    expect: block
+  - name: "it is important to note warns"
+    expect: pass
     rule: worth-noting
+    warns: [worth-noting]
     text: "It is important to note that the cache was stale."
 
-  - name: "it is important to understand blocks"
-    expect: block
+  - name: "it is important to understand warns"
+    expect: pass
     rule: worth-noting
+    warns: [worth-noting]
     text: "It is important to understand that the cache was stale."
 
-  - name: "it's important to remember blocks"
-    expect: block
+  - name: "it's important to remember warns"
+    expect: pass
     rule: worth-noting
+    warns: [worth-noting]
     text: "It's important to remember that the cache was stale."
 
-  - name: "it is worth mentioning blocks"
-    expect: block
+  - name: "it is worth mentioning warns"
+    expect: pass
     rule: worth-noting
+    warns: [worth-noting]
     text: "It is worth mentioning that the cache was stale."
 
   # The tell is the verb of noticing, not the phrase 'important to'. A sentence
@@ -189,18 +199,20 @@ cases:
     expect: pass
     text: "It is important to test the migration before you run it."
 
-  - name: "at the end of the day as a discourse marker blocks"
-    expect: block
+  - name: "at the end of the day as a discourse marker warns"
+    expect: pass
     rule: at-the-end-of-the-day
+    warns: [at-the-end-of-the-day]
     text: "At the end of the day, the cache was stale."
 
   - name: "at the end of the day in the literal temporal sense passes"
     expect: pass
     text: "The batch runs at the end of the day and writes a summary."
 
-  - name: "let us dive in blocks"
-    expect: block
+  - name: "let us dive in warns"
+    expect: pass
     rule: lets-dive-in
+    warns: [lets-dive-in]
     text: "Let's dive in and see what broke."
 
   - name: "dive into warns"
@@ -216,9 +228,10 @@ cases:
   # Corporate verbs
   # ==========================================================================
 
-  - name: "leverage as a verb blocks"
-    expect: block
+  - name: "leverage as a verb warns"
+    expect: pass
     rule: leverage
+    warns: [leverage]
     text: "We leverage the existing cache for this."
 
   - name: "financial leverage passes"
@@ -229,32 +242,36 @@ cases:
     expect: pass
     text: "The firm financed it as a leveraged buyout in 2019."
 
-  - name: "utilize blocks"
-    expect: block
+  - name: "utilize warns"
+    expect: pass
     rule: utilize
+    warns: [utilize]
     text: "We utilize the existing cache for this."
 
   - name: "utilisation is a real capacity term and passes"
     expect: pass
     text: "CPU utilization stayed under 40% during the run."
 
-  - name: "delve blocks"
-    expect: block
+  - name: "delve warns"
+    expect: pass
     rule: delve
+    warns: [delve]
     text: "Let us delve into the access logs."
 
-  - name: "showcase blocks"
-    expect: block
+  - name: "showcase warns"
+    expect: pass
     rule: showcase
+    warns: [showcase]
     text: "This page showcases the new report."
 
   - name: "glass showcase passes"
     expect: pass
     text: "The samples sit in a glass showcase by the entrance."
 
-  - name: "boasts blocks"
-    expect: block
+  - name: "boasts warns"
+    expect: pass
     rule: boasts
+    warns: [boasts]
     text: "The service boasts 99.9% uptime."
 
   - name: "underscores as a verb warns"
@@ -266,23 +283,26 @@ cases:
   # Buzzwords
   # ==========================================================================
 
-  - name: "seamless blocks"
-    expect: block
+  - name: "seamless warns"
+    expect: pass
     rule: seamless
+    warns: [seamless]
     text: "The migration was seamless."
 
   - name: "seamless pipe passes"
     expect: pass
     text: "Order the seamless pipe in 40mm."
 
-  - name: "cutting-edge blocks"
-    expect: block
+  - name: "cutting-edge warns"
+    expect: pass
     rule: cutting-edge
+    warns: [cutting-edge]
     text: "A cutting-edge approach to caching."
 
-  - name: "cutting edge with a space blocks"
-    expect: block
+  - name: "cutting edge with a space warns"
+    expect: pass
     rule: cutting-edge
+    warns: [cutting-edge]
     text: "A cutting edge approach to caching."
 
   - name: "holistic warns"
@@ -290,24 +310,28 @@ cases:
     warns: [holistic]
     text: "We took a holistic view of the pipeline."
 
-  - name: "synergy blocks"
-    expect: block
+  - name: "synergy warns"
+    expect: pass
     rule: synergy
+    warns: [synergy]
     text: "The synergy between the two teams paid off."
 
-  - name: "paradigm shift blocks"
-    expect: block
+  - name: "paradigm shift warns"
+    expect: pass
     rule: paradigm-shift
+    warns: [paradigm-shift]
     text: "This is a paradigm shift in how we cache."
 
-  - name: "game-changer blocks"
-    expect: block
+  - name: "game-changer warns"
+    expect: pass
     rule: game-changer
+    warns: [game-changer]
     text: "The new index is a game-changer."
 
-  - name: "unlock the potential blocks"
-    expect: block
+  - name: "unlock the potential warns"
+    expect: pass
     rule: unlock-the
+    warns: [unlock-the]
     text: "This will unlock the potential of the dataset."
 
   - name: "unlock the door passes"
@@ -318,14 +342,16 @@ cases:
     expect: pass
     text: "Support can unlock the account after three failed logins."
 
-  - name: "elevate your blocks"
-    expect: block
+  - name: "elevate your warns"
+    expect: pass
     rule: elevate-your
+    warns: [elevate-your]
     text: "Elevate your reporting with the new dashboard."
 
-  - name: "in today's fast-paced blocks"
-    expect: block
+  - name: "in today's fast-paced warns"
+    expect: pass
     rule: in-todays-x
+    warns: [in-todays-x]
     text: "In today's fast-paced environment, caching matters."
 
   # ==========================================================================
@@ -373,9 +399,10 @@ cases:
     expect: pass
     text: "Ask the mechanical engineer about the tolerance."
 
-  - name: "load-bearing as a metaphor blocks"
-    expect: block
+  - name: "load-bearing as a metaphor warns"
+    expect: pass
     rule: load-bearing
+    warns: [load-bearing]
     text: "That default is load-bearing for the whole pipeline."
 
   - name: "load-bearing wall passes"
@@ -409,8 +436,9 @@ cases:
     text: "See [the guide](https://example.com/leverage-synergy) for the steps."
 
   - name: "markdown link text IS scanned"
-    expect: block
+    expect: pass
     rule: leverage
+    warns: [leverage]
     text: "See [how to leverage the cache](https://example.com/guide) for the steps."
 
   - name: "autolink is not scanned"
@@ -427,8 +455,9 @@ cases:
       ````
 
   - name: "text after a closed fence IS scanned"
-    expect: block
+    expect: pass
     rule: leverage
+    warns: [leverage]
     text: |
       ```js
       const a = 1;
@@ -444,8 +473,9 @@ cases:
       Their words, not ours.
 
   - name: "text after a blockquote IS scanned"
-    expect: block
+    expect: pass
     rule: furthermore
+    warns: [furthermore]
     text: |
       > Their original wording is preserved here.
 
@@ -472,8 +502,9 @@ cases:
     text: "Press <kbd>utilize</kbd> to continue."
 
   - name: "prose after an inline HTML code tag IS scanned"
-    expect: block
+    expect: pass
     rule: furthermore
+    warns: [furthermore]
     text: "Call <code>leverage()</code> first. Furthermore, check the log."
 
   - name: "TOML frontmatter is not scanned"
@@ -486,8 +517,9 @@ cases:
       The cache holds parsed results for an hour.
 
   - name: "body after TOML frontmatter IS scanned"
-    expect: block
+    expect: pass
     rule: furthermore
+    warns: [furthermore]
     text: |
       +++
       title = "Caching"
@@ -496,8 +528,9 @@ cases:
       Furthermore, the cache was stale.
 
   - name: "footnote definition prose IS scanned"
-    expect: block
+    expect: pass
     rule: furthermore
+    warns: [furthermore]
     text: |
       Here is a claim.[^1]
 
@@ -511,16 +544,18 @@ cases:
       [ref]: https://example.com/leverage-synergy
 
   - name: "four-space-indented list continuation IS prose"
-    expect: block
+    expect: pass
     rule: furthermore
+    warns: [furthermore]
     text: |
       - item
 
           Furthermore, this is list body prose, not a code block.
 
   - name: "setext heading IS scanned"
-    expect: block
+    expect: pass
     rule: leverage
+    warns: [leverage]
     text: |
       Leverage the cache
       ==================
@@ -530,13 +565,15 @@ cases:
     text: "![leverage diagram](img.png)"
 
   - name: "unclosed inline backtick leaves the text as prose"
-    expect: block
+    expect: pass
     rule: leverage
+    warns: [leverage]
     text: "A ` leverage and more text"
 
   - name: "CRLF line endings do not break offsets"
-    expect: block
+    expect: pass
     rule: furthermore
+    warns: [furthermore]
     text: "Furthermore, this fails.\r\nSecond line.\r\n"
 
   - name: "lazy blockquote continuation stays part of the quote"
@@ -557,8 +594,9 @@ cases:
       We leverage the existing cache here on purpose.
 
   - name: "disable-next-line does not suppress a different rule"
-    expect: block
+    expect: pass
     rule: furthermore
+    warns: [furthermore]
     text: |
       <!-- plain-english-disable-next-line leverage: caching sense -->
       Furthermore, we leverage the cache.
@@ -570,8 +608,9 @@ cases:
       Furthermore, we leverage a seamless paradigm shift.
 
   - name: "disable-next-line only reaches the next line"
-    expect: block
+    expect: pass
     rule: leverage
+    warns: [leverage]
     text: |
       <!-- plain-english-disable-next-line leverage: caching sense -->
       We leverage the cache here on purpose.
@@ -587,8 +626,9 @@ cases:
       <!-- plain-english-enable -->
 
   - name: "text after enable IS checked again"
-    expect: block
+    expect: pass
     rule: furthermore
+    warns: [furthermore]
     text: |
       <!-- plain-english-disable: caching sense -->
 
@@ -599,8 +639,9 @@ cases:
       Furthermore, the cache was stale.
 
   - name: "a named disable range only suppresses that rule"
-    expect: block
+    expect: pass
     rule: furthermore
+    warns: [furthermore]
     text: |
       <!-- plain-english-disable leverage: caching sense -->
 
@@ -618,8 +659,9 @@ cases:
       Still suppressed down here.
 
   - name: "a disable range example inside a code fence is NOT a directive"
-    expect: block
+    expect: pass
     rule: paradigm-shift
+    warns: [paradigm-shift]
     text: |
       Turn it off for a section:
 
@@ -637,8 +679,9 @@ cases:
       Furthermore, we leverage a seamless paradigm shift.
 
   - name: "a disable-file example inside a code fence is NOT a directive"
-    expect: block
+    expect: pass
     rule: paradigm-shift
+    warns: [paradigm-shift]
     text: |
       To turn the linter off for a whole file:
 
@@ -649,8 +692,9 @@ cases:
       That is a paradigm shift in how we document this.
 
   - name: "a disable-next-line example inside a code fence is NOT a directive"
-    expect: block
+    expect: pass
     rule: leverage
+    warns: [leverage]
     text: |
       Suppress one rule on one line:
 
@@ -1023,8 +1067,9 @@ cases:
   # ==========================================================================
 
   - name: "puffery nouns block"
-    expect: block
+    expect: pass
     rule: puffery-nouns
+    warns: [puffery-nouns]
     text: "The result is a testament to the team and a rich tapestry of ideas."
 
   - name: "a will and testament is the literal sense"
@@ -1035,38 +1080,44 @@ cases:
     expect: pass
     text: "The quotation is from the Old Testament."
 
-  - name: "pivotal blocks"
-    expect: block
+  - name: "pivotal warns"
+    expect: pass
     rule: pivotal
+    warns: [pivotal]
     text: "This release was a pivotal moment for the project."
 
   - name: "promotional adjectives block"
-    expect: block
+    expect: pass
     rule: promotional-adjectives
+    warns: [promotional-adjectives]
     text: "A vibrant community built this groundbreaking tool."
 
-  - name: "nestled blocks"
-    expect: block
+  - name: "nestled warns"
+    expect: pass
     rule: promotional-adjectives
+    warns: [promotional-adjectives]
     text: "The config file is nestled inside the dot directory."
 
-  - name: "an evolving landscape blocks"
-    expect: block
+  - name: "an evolving landscape warns"
+    expect: pass
     rule: evolving-landscape
+    warns: [evolving-landscape]
     text: "Security is an ever-evolving landscape that teams must navigate."
 
-  - name: "the landscape as an abstract noun blocks"
-    expect: block
+  - name: "the landscape as an abstract noun warns"
+    expect: pass
     rule: abstract-landscape
+    warns: [abstract-landscape]
     text: "The competitive landscape has changed since the last release."
 
   - name: "a literal landscape is fine"
     expect: pass
     text: "The photo is in landscape orientation."
 
-  - name: "deeply rooted blocks"
-    expect: block
+  - name: "deeply rooted warns"
+    expect: pass
     rule: deeply-rooted
+    warns: [deeply-rooted]
     text: "The problem is deeply rooted in how the parser was written."
 
   - name: "a rooted tree is not the tell"
@@ -1076,9 +1127,10 @@ cases:
   # A Reddit list of 100 phrases supplied on 2026-08-26 mixes strong tells,
   # ordinary prose and malformed fragments. These cases cover the closed,
   # high-signal subset added to the default ruleset.
-  - name: "inflated significance blocks"
-    expect: block
+  - name: "inflated significance warns"
+    expect: pass
     rule: inflated-significance
+    warns: [inflated-significance]
     text: "This launch is a significant step forward and a testament to our unwavering commitment."
 
   - name: "an actual reminder can be stated plainly"
@@ -1301,3 +1353,12 @@ cases:
   - name: "formatting slop rewritten passes"
     expect: pass
     text: "The key insight is simple."
+
+  - name: "bold-led bullet label warns"
+    expect: pass
+    warns: [bold-led-list]
+    text: "- **Cache:** Keep results for an hour."
+
+  - name: "ordinary emphasis in a bullet passes"
+    expect: pass
+    text: "- Keep **cached results** for an hour."

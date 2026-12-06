@@ -55,6 +55,7 @@ export type ReadabilityKind =
   | "unglossed-term"
   | "long-sentence"
   | "unexplained-suppression"
+  | "bold-led-list"
   // Chat only, and declared under `chat.limits` rather than `readability`.
   // These two measure what one reply asks the reader to carry. A document has
   // no equivalent fault: length is how a document does its job.
@@ -622,6 +623,7 @@ function readReadability(v: unknown): ReadabilityRule[] {
     "unglossed-term",
     "long-sentence",
     "unexplained-suppression",
+    "bold-led-list",
     "reply-length",
     "reader-load",
     "unreadable-ask",
