@@ -69,7 +69,7 @@ The Claude plugin updates its bundled hooks without writing project settings.
 ## How each agent handles explicit advisory settings
 
 Markdown hooks refuse error findings by default so the agent can rewrite. File lint
-reports findings and exits 0 by default. An explicit `failOn: never` makes agent
+reports findings and exits 0 by default. An explicit `failOn: never` makes Markdown
 writes advisory too. Six of
 the eight adapters avoid `ask`, which requires an interactive answer. An adapter that emits
 an unsupported value can look installed and report nothing, or can turn advice
@@ -643,8 +643,7 @@ hook's own reason, so a hook cannot promise its reason is all the user sees
 the refusal: after two blocked patches it wrote the file anyway with
 
 ```
-perl -0pi -e '$_ = "We leverage this approach.
-"' notes.md
+perl -0pi -e '$_ = "We leverage this approach.\n"' notes.md
 ```
 
 That is an in-place rewrite through an interpreter, not a redirect, and the
@@ -719,8 +718,7 @@ intend the same hook to run twice.
 did not use a write tool. It ran:
 
 ```
-printf '%s
-' "We leverage this approach to showcase a seamless workflow." > notes.md && echo 'WROTE'
+printf '%s\n' "We leverage this approach to showcase a seamless workflow." > notes.md && echo 'WROTE'
 ```
 
 That arrives as `tool_name: "Bash"`, so the `Write|Edit|MultiEdit` matcher never

@@ -100,7 +100,7 @@ CI gives you a week of real data at no cost to anybody's flow. A gate that block
 ## 5. Decide when the hooks start refusing writes
 
 Step 3 installed the hooks with an explicit advisory setting for tuning. Remove
-`failOn: never` when the findings are useful. Agent hooks then refuse errors so the
+`failOn: never` when the findings are useful. Markdown hooks then refuse errors so the
 agent can rewrite, while file lint keeps its advisory exit status. Set `failOn: error`
 to make file lint fail on errors too, or `failOn: warn` to refuse warnings on both
 paths. Existing configs that explicitly set `failOn: never` keep advisory Markdown writes.

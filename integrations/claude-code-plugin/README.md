@@ -27,7 +27,7 @@ The plugin checks writes and completed replies. Select **Plain English** under `
 2. **A reply is held.** Claude ends a turn with a reply over the length limit, or one carrying a stock phrase. The turn does not end. Claude reads the finding and answers again, once.
 3. **A commit message is questioned.** A message containing an error finding opens a dialog. Set `failOn: error` to refuse message findings outright.
 
-The example sentences above sit in code spans and a code block so this file passes its own check.
+The example sentence above sits in a code span so this file passes its own check.
 
 Commands you run yourself:
 
