@@ -112,6 +112,9 @@ describe("the docs command hook judges below the size threshold and skips above 
     const { stdout, called } = runHook(payload(CLEAN_LINE), { withClaude: true });
     expect(called).toBe(true);
     expect(stdout).toContain("Lead with the point.");
+    const reason = JSON.parse(stdout).hookSpecificOutput.permissionDecisionReason;
+    expect(reason).toMatch(/^plain-english docs check:/);
+    expect(reason).toContain("https://github.com/nordscope-fi/plain-english/blob/main/docs/writing-style.md");
   });
 
   judgeRuns("does not request a model when the project chooses local-only checks", () => {

@@ -463,15 +463,16 @@ describe("the chat gate", () => {
       expect(d.findings.some((f) => f.ruleId === "reply-length")).toBe(true);
     });
 
-    it("refuses with what the reply should have led with, not with a word count", () => {
+    it("keeps the measured count beside the model refusal", () => {
       const d = decideChat(reply(long), {
         projectDir: home,
         ruleSet: strict,
         judge: () => ({ ok: false, reason: "Lead with: point 7 is the answer." }),
       });
       expect(d.allow).toBe(false);
-      expect(d.reason).toBe("Lead with: point 7 is the answer.");
-      expect(d.reason).not.toMatch(/words of prose/);
+      expect(d.reason).toContain("Lead with: point 7 is the answer.");
+      expect(d.reason).toMatch(/260 words of prose, over 225/);
+      expect(d.reason).toMatch(/^plain-english chat check:/);
     });
 
     it("reports a model refusal without blocking when chat.failOn is never", () => {
@@ -482,7 +483,8 @@ describe("the chat gate", () => {
       });
       expect(d.allow).toBe(true);
       expect(d.decision).toBe("ask");
-      expect(d.advisory).toBe("Lead with the result.");
+      expect(d.advisory).toContain("Lead with the result.");
+      expect(d.advisory).toMatch(/260 words of prose, over 225/);
     });
 
     it("keeps a warning-only model refusal below an error threshold", () => {
@@ -506,7 +508,8 @@ describe("the chat gate", () => {
       expect(d.findings.length).toBeGreaterThan(0);
       expect(d.findings.every((f) => f.severity === "warn")).toBe(true);
       expect(d.allow).toBe(true);
-      expect(d.advisory).toBe("Lead with the result.");
+      expect(d.advisory).toContain("Lead with the result.");
+      expect(d.advisory).toMatch(/260 words of prose, over 225/);
     });
 
     it("uses only pattern checks when modelChecks is false", () => {
@@ -1403,6 +1406,13 @@ describe("a block leads with what the reader could not follow", () => {
     );
     expect(text).toContain("unreadable-ask");
     expect(text.indexOf("unreadable-ask")).toBeLessThan(text.indexOf("em-dash"));
+  });
+
+  it("includes every finding in the rewrite request", () => {
+    const findings = Array.from({ length: 8 }, (_, i) => f(`rule-${i}`, i + 1));
+    const text = formatReason(findings, "chat");
+    for (const finding of findings) expect(text).toContain(`(${finding.ruleId})`);
+    expect(text).not.toContain("...and");
   });
 
   it("leaves a document's findings in the order they appear", () => {

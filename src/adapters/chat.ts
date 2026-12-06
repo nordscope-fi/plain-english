@@ -216,9 +216,7 @@ export function decideChat(reply: Reply, opts: ChatDecisionOptions): Decision {
       return { allow: true, decision: "allow", findings, ...timedOut };
     }
     if (verdict && verdict.reason) {
-      // The judge said what the reply should have led with. That is more use
-      // than "over 250 words", so it replaces the count in the message.
-      const reason = verdict.reason;
+      const reason = `${formatReason(allJudgeable, "chat", "This reply", tier)}\n\n${verdict.reason}`;
       if (tier === "never" || failing.length === 0 || !shouldBlock(blockOpts, now, failing)) {
         return { allow: true, decision: "ask", reason, advisory: reason, findings, ...timedOut };
       }

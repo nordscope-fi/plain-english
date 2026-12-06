@@ -45,6 +45,12 @@ describe("the generated skill", () => {
     expect(skill).not.toContain("keep-coding-instructions");
   });
 
+  it("leaves checking to the Claude Code hooks", () => {
+    expect(skill).not.toContain("run `npx plain-english lint <file>`");
+    expect(skill).toContain("hooks check writes automatically");
+    expect(skill).toMatch(/unless it changes\s+the outcome/);
+  });
+
   it("carries every docs rule", () => {
     for (const g of set.docs.guidance) {
       expect(skill, `skill drops ${g.id}`).toContain(g.name!);
