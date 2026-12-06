@@ -22,6 +22,7 @@
  */
 
 import type { CheckerIo } from "../io.ts";
+import { isJudgePrompt } from "../adapters/judge.ts";
 import { nodeIo } from "../node-io.ts";
 import {
   field,
@@ -195,7 +196,17 @@ export const claudeCodeChat: ChatReader = {
     const now = Date.now();
     const out: Reply[] = [];
     for (const path of transcripts(options.sinceDays, now)) {
+      let firstUser = true;
+      let judge = false;
       readJsonl(path, (record, line) => {
+        if (firstUser) {
+          const prompt = typedUserText(record);
+          if (prompt) {
+            firstUser = false;
+            judge = isJudgePrompt(prompt);
+          }
+        }
+        if (judge) return;
         const texts = assistantText(record);
         if (!texts.length) return;
         const cwd = typeof record["cwd"] === "string" ? record["cwd"] : undefined;
