@@ -63,11 +63,11 @@ function parse(text: string): TreeNode {
   return parseMarkdown(text);
 }
 
-/** Fenced and indented code blocks, in document order. */
+/** Code blocks and spans, in document order. */
 function codeBlockSpans(tree: TreeNode): Span[] {
   const spans: Span[] = [];
   walk(tree, (node) => {
-    if (node.type !== "code") return;
+    if (node.type !== "code" && node.type !== "inlineCode") return;
     const s = node.position?.start?.offset;
     const e = node.position?.end?.offset;
     if (s != null && e != null) spans.push({ start: s, end: e });

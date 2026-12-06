@@ -552,8 +552,8 @@ function unexplainedSuppressions(
 function isGlossed(text: string, start: number, end: number): boolean {
   // A wide window, so "OIDC stands for OpenID Connect" glosses OpenID too:
   // the expansion of an acronym is its definition, not fresh jargon.
-  const before = text.slice(Math.max(0, start - 60), start);
-  const after = text.slice(end, end + 40);
+  const before = text.slice(Math.max(0, start - 60), start).replace(/[*_]+$/, "");
+  const after = text.slice(end, end + 40).replace(/^[*_]+/, "");
   return (
     /\b(called|named|known as|termed|dubbed|abbreviated|short for|stands for|an acronym for)\s+[("'`]?$/i.test(before) ||
     /^[)"'`]?\s*(stands for|means|is short for)\b/i.test(after) ||
