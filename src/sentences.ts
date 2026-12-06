@@ -62,9 +62,12 @@ function parse(text: string): NlcstNode | null {
 function parseSentences(text: string): NlcstNode | null {
   try {
     const mdast = structuredClone(parseMarkdown(text));
-    walk(mdast, (node) => {
+    walk<NlcstNode>(mdast, (node) => {
       if (node.type !== "text") return;
-      const raw = text.slice(node.position!.start.offset, node.position!.end.offset);
+      const start = node.position?.start?.offset;
+      const end = node.position?.end?.offset;
+      if (start == null || end == null) return;
+      const raw = text.slice(start, end);
       // Markdown drops continuation indentation before the sentence parser
       // assigns positions. Keep that whitespace so later offsets stay valid.
       if (raw.replace(/(\r?\n)[ \t]+/g, "$1") === node.value) node.value = raw;
@@ -120,10 +123,10 @@ export function jargonTerms(text: string): Term[] {
   if (!tree) return [];
 
   const headings: Array<{ start: number; end: number }> = [];
-  walk(parseMarkdown(text), (node) => {
-    if (node.type === "heading" && node.position) {
-      headings.push({ start: node.position.start.offset, end: node.position.end.offset });
-    }
+  walk<NlcstNode>(parseMarkdown(text), (node) => {
+    const start = node.position?.start?.offset;
+    const end = node.position?.end?.offset;
+    if (node.type === "heading" && start != null && end != null) headings.push({ start, end });
   });
   const out: Term[] = [];
   let index = -1;
