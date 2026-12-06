@@ -340,6 +340,11 @@ const JSON_CONTRACT =
   'Respond with ONLY JSON, nothing else: {"ok": true} if it passes, or ' +
   '{"ok": false, "reason": "<quote the offending substring verbatim, then give a one-line plain rewrite>"} if it does not.';
 
+const FINDINGS_CONTRACT =
+  'Respond with ONLY JSON, nothing else: {"ok": true} if it passes, or ' +
+  '{"ok": false, "findings": [{"quote": "<exact offending substring>", "reason": "<one-line plain rewrite>"}]} if it does not. ' +
+  "Include every certain finding in the findings array.";
+
 /**
  * Calibration.
  *
@@ -360,7 +365,7 @@ const CALIBRATION =
   'you MUST return {"ok": true}. Never return a failure whose reason says the content passes, ' +
   "says no violation was found, or hedges about whether a rule applies. A failure means you " +
   "located a specific, quotable problem and are certain about it.\n\n" +
-  "ONE FLAG. Report the single clearest problem. Do not accumulate borderline observations, " +
+  "Report every certain problem, once per passage. Do not accumulate borderline observations, " +
   "and do not flag a phrase you would accept if you saw it in a well-edited document.\n\n" +
   "NO SECOND-GUESSING A REWRITE. If the text reads as a plain, direct statement of fact, it " +
   "passes, even if you can imagine a different phrasing.";
@@ -492,7 +497,7 @@ export function renderPrompts(ruleset: RuleSet, inputFormat: "tool" | "prose" = 
     "",
     PRECISION,
     "",
-    JSON_CONTRACT,
+    FINDINGS_CONTRACT,
   ].join("\n");
 
   /**
@@ -574,7 +579,7 @@ export function renderPrompts(ruleset: RuleSet, inputFormat: "tool" | "prose" = 
     "",
     PRECISION,
     "",
-    JSON_CONTRACT,
+    FINDINGS_CONTRACT,
   ].join("\n");
 
   const issue = [
@@ -616,7 +621,7 @@ export function renderPrompts(ruleset: RuleSet, inputFormat: "tool" | "prose" = 
     "",
     PRECISION,
     "",
-    JSON_CONTRACT,
+    FINDINGS_CONTRACT,
   ].join("\n");
 
   /**

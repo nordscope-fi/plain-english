@@ -35,6 +35,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 export interface Verdict {
   ok: boolean;
   reason?: string;
+  findings?: { quote: string; reason: string }[];
 }
 
 /**
@@ -164,6 +165,13 @@ export function parseVerdict(stdout: string): Verdict | undefined {
   const ok = (body as Record<string, unknown>)["ok"];
   if (typeof ok !== "boolean") return undefined;
   if (ok) return { ok: true };
+  const rawFindings = (body as Record<string, unknown>)["findings"];
+  if (Array.isArray(rawFindings) && rawFindings.length && rawFindings.every((item) =>
+    item && typeof item === "object" && typeof item.quote === "string" && item.quote.trim() &&
+    typeof item.reason === "string" && item.reason.trim())) {
+    const findings = rawFindings.map((item) => ({ quote: item.quote, reason: item.reason.trim() }));
+    return { ok: false, reason: findings.map((item) => JSON.stringify(item.quote) + " " + item.reason).join("\n"), findings };
+  }
   const reason = (body as Record<string, unknown>)["reason"];
   // A refusal with no reason is worse than no refusal: it holds the turn and
   // says nothing about what to do differently. Fall back to the count.

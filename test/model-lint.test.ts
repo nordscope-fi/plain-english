@@ -91,8 +91,8 @@ describe.skipIf(process.platform === "win32")("opt-in Markdown model lint", () =
   it("removes excluded and reference files before any model call", () => {
     stub();
     writeFileSync(resolve(dir, ".plain-english.yml"), "version: 1\nextends: default\nexclude: [draft.md]\n");
-    writeFileSync(resolve(dir, "CLAUDE.md"), "PRIVATE_REFERENCE");
-    writeFileSync(resolve(dir, "writing-style.md"), "PRIVATE_REFERENCE");
+    writeFileSync(resolve(dir, "CLAUDE.md"), "The cache expires.\n");
+    writeFileSync(resolve(dir, "writing-style.md"), "The cache expires.\n");
     expect(lint([".", "--model"]).status).toBe(0);
     expect(existsSync(called)).toBe(false);
   });
@@ -109,7 +109,7 @@ describe.skipIf(process.platform === "win32")("opt-in Markdown model lint", () =
     expect(request).not.toContain(dir);
   });
 
-  it.each([["--chat", "--agent", "claude-code"], ["--source-prose", "draft.md"]])("refuses unsupported input modes %j", (args) => {
+  it.each([{ args: ["--chat", "--agent", "claude-code"] }, { args: ["--source-prose", "draft.md"] }])("refuses unsupported input modes $args", ({ args }) => {
     stub();
     const result = lint([...args, "--model"]);
     expect(result.status).toBe(2);

@@ -8,13 +8,13 @@
  */
 
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { delimiter, extname, relative, resolve, dirname, isAbsolute } from "node:path";
+import { basename, delimiter, extname, relative, resolve, dirname, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lintText, type Finding, type Suppression } from "./lint.ts";
+import { directivesIn, lintText, type Finding, type Suppression } from "./lint.ts";
 import { resolveRuleSet, compile, chatRuleSet, loadDefault, RuleError, type RuleSet } from "./rules.ts";
 import { READERS, readAll, readerFor, readerIds, type ReaderResult } from "./chat/registry.ts";
 import { antigravityCwd } from "./agents/antigravity.ts";
-import { renderAll } from "./render.ts";
+import { renderAll, renderPrompts } from "./render.ts";
 import { writeTargets } from "./render-files.ts";
 import { hookCheck } from "./hook-check.ts";
 import { countOf, exitFor, formatText, lintTargets, stalledNotes, suppressedLine } from "./lint-files.ts";
@@ -26,7 +26,7 @@ import { renderPolicy, scanRepo, toPosix } from "./policy.ts";
 import { isChannel, projectDirFor, CHANNELS, type Channel } from "./adapters/hook.ts";
 import type { ConfigFile, HookEvent } from "./agents/profile.ts";
 import { initializeJudgeReceipts } from "./adapters/judge-receipts.ts";
-import { hostRoute, ModelRequest, type ModAnswers } from "./adapters/judge.ts";
+import { CLAUDE_JUDGE_ARGS, hostRoute, ModelRequest, overDocsJudgeLimit, runJudge, type ModAnswers } from "./adapters/judge.ts";
 import { init, allAgents, hasOurEntries } from "./init.ts";
 import { byId, agentIds, resolveProfile, PROFILES } from "./agents/registry.ts";
 import { toSarif } from "./format/sarif.ts";
@@ -51,6 +51,7 @@ function parseArgs(argv: string[]): Args {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a.startsWith("--")) {
+      if (a === "--model" && command === "lint") { flags["model"] = true; continue; }
       if (a === "--source-prose") { flags["source-prose"] = true; continue; }
       if (a === "--paths-from-stdin") { flags["paths-from-stdin"] = true; continue; }
       const eq = a.indexOf("=");
@@ -245,8 +246,49 @@ async function cmdLint(args: Args): Promise<number> {
   if (args.flags["source-prose"] !== undefined && ![true, false, "true", "false"].includes(args.flags["source-prose"])) throw new RuleError("--source-prose takes no value. Put the file or directory after the flag.");
   const sourceProse = args.flags["source-prose"] === true || args.flags["source-prose"] === "true";
   if (sourceProse && args.flags["chat"]) throw new RuleError("--source-prose checks source files and cannot be combined with --chat.");
-  const scan = (text: string, file: string) => sourceProse && (file === "<stdin>" || SOURCE_PROSE_EXTENSIONS.has(extname(file).toLowerCase()))
-    ? lintSourceText(text, ruleSet, { filename: file === "<stdin>" ? "copy.tsx" : file }) : lintText(text, ruleSet);
+  if (args.flags["model"] !== undefined && args.flags["model"] !== true) throw new RuleError("--model takes no value. Put the file or directory after the flag.");
+  const model = args.flags["model"] === true;
+  if (model && (sourceProse || args.flags["chat"])) throw new RuleError("--model checks Markdown drafts and cannot be combined with --chat or --source-prose.");
+  if (model && ruleSet.modelChecks === false) process.stderr.write("plain-english: model checks disabled by project configuration; pattern checks still apply.\n");
+  const scan = (text: string, file: string) => {
+    const result = sourceProse && (file === "<stdin>" || SOURCE_PROSE_EXTENSIONS.has(extname(file).toLowerCase()))
+      ? lintSourceText(text, ruleSet, { filename: file === "<stdin>" ? "copy.tsx" : file }) : lintText(text, ruleSet);
+    if (!model || ruleSet.modelChecks === false || !text.trim() ||
+      (file !== "<stdin>" && ![".md", ".markdown", ".mdx"].includes(extname(file).toLowerCase())) ||
+      ["CLAUDE.md", "writing-style.md"].includes(basename(file)) ||
+      directivesIn(text).some((directive) => directive.scope === "file")) return result;
+    const input = JSON.stringify({ files: [{ path: file === "<stdin>" ? file : relative(root, file), text }] });
+    if (overDocsJudgeLimit(input)) {
+      process.stderr.write("plain-english: draft exceeds the model check size limit; pattern checks still apply.\n");
+      return result;
+    }
+    const verdict = runJudge(input, {
+      prompt: renderPrompts(ruleSet, "prose")["docs"]!,
+      command: "claude",
+      args: CLAUDE_JUDGE_ARGS,
+      cwd: root,
+      onUnavailable: (reason) => process.stderr.write("plain-english: extra model check " + reason + "; pattern checks still apply.\n"),
+    });
+    if (verdict && !verdict.ok && verdict.reason) {
+      const findings = verdict.findings ?? [{ quote: text.split(/\r?\n/)[0] ?? "", reason: verdict.reason }];
+      for (const finding of findings) {
+        const at = text.indexOf(finding.quote);
+        if (at === -1) {
+          process.stderr.write("plain-english: model finding quoted text outside the draft; omitted.\n");
+          continue;
+        }
+        const before = text.slice(0, at).split(/\r?\n/);
+        const end = text.slice(0, at + finding.quote.length).split(/\r?\n/);
+        result.findings.push({
+          ruleId: "model-shape", severity: "error", match: finding.quote, message: finding.reason,
+          line: before.length, column: before[before.length - 1]!.length + 1,
+          endLine: end.length, endColumn: end[end.length - 1]!.length + 1,
+          lineText: text.split(/\r?\n/)[before.length - 1] ?? "",
+        });
+      }
+    }
+    return result;
+  };
 
   if (args.flags["chat"]) return cmdLintChat(args, root, ruleSet, format, failOn);
 
@@ -840,6 +882,8 @@ LINT OPTIONS
   --show-suppressed                  what the config's allow entries hid, per
                                      entry and per rule, and which of them hid
                                      nothing at all
+  --model                            send selected Markdown drafts to Claude for
+                                     optional sentence and document shape checks
   --source-prose                     also check strings and JSX text in JS/TS
                                      files; findings use original source lines
   --paths-from-stdin                 read the paths to check from standard
