@@ -37,19 +37,22 @@ Swap the id for `copilot`, `codex`, `cursor`, `vibe`, `gemini` or `qwen`, or pas
 `init` wires up the whole repo in one step: that agent's hook config merged into whatever
 is already there, an offline launcher, a generated `AGENTS.md` section, and a starter
 `.plain-english.yml` if you have none. Claude Code also gets its output styles and skill.
-Document hooks arrive advisory. Chat checks block errors by default; `chat.failOn: never` makes them report without blocking. Step 5 says when to
-change that.
+Document hooks refuse errors by default so the agent can rewrite. Chat checks also
+block errors by default. `chat.failOn: never` makes chat checks report without
+holding a reply.
 
 [`docs/agents.md`](agents.md) has the per-agent detail. Trust is separate from
 installation: Copilot, Codex, Cursor, Vibe, Gemini and Qwen protect repository hooks with
 vendor approval. Codex also asks you to approve the exact hook command. Copilot's cloud
 agent turns an advisory `ask` into a denial.
 
-Fill in the vocabulary your readers already use daily:
+To tune the rules before they hold a write, set `failOn: never`. Fill in the
+vocabulary your readers already use daily.
 
 ```yaml
 version: 1
 extends: default
+failOn: never
 
 allow:
   - pattern: "\\bMRR\\b"
@@ -96,9 +99,11 @@ CI gives you a week of real data at no cost to anybody's flow. A gate that block
 
 ## 5. Decide when the hooks start refusing writes
 
-Step 3 already installed them. This step is the one line of config that changes what they do.
-
-Under the default `failOn: never` a hook surfaces a finding and lets the human decide. Under `failOn: error` it refuses the write. The same three hooks are advisory or blocking depending on that setting, so tighten it once CI has been quiet for a week.
+Step 3 installed the hooks with an explicit advisory setting for tuning. Remove
+`failOn: never` when the findings are useful. Agent hooks then refuse errors so the
+agent can rewrite, while file lint keeps its advisory exit status. Set `failOn: error`
+to make file lint fail on errors too, or `failOn: warn` to refuse warnings on both
+paths. Existing configs that explicitly set `failOn: never` keep advisory writes.
 
 Always dry-run first against a repo that already has a hooks file. The merge preserves unrelated hooks, and the dry run tells you how many it found.
 

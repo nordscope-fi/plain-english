@@ -64,6 +64,22 @@ describe("agent writes refuse by default", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it("keeps commit and issue checks advisory by default", () => {
+    const dir = mkdtempSync(resolve(tmpdir(), "pe-default-"));
+    const commit = claudeCode.parse({ tool_name: "Bash", tool_input: { command: `git commit -m 'a ${EM} b'` } });
+    const issue = claudeCode.parse({ tool_name: "mcp__linear__save_issue", tool_input: { title: `a ${EM} b` } });
+    expect(decide(commit, "github", { projectDir: dir }).decision).toBe("ask");
+    expect(decide(issue, "issue", { projectDir: dir }).decision).toBe("ask");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("refuses Markdown written through a shell command by default", () => {
+    const dir = mkdtempSync(resolve(tmpdir(), "pe-default-"));
+    const event = claudeCode.parse({ tool_name: "Bash", cwd: dir, tool_input: { command: `printf 'a ${EM} b' > x.md` } });
+    expect(decide(event, "github", { projectDir: dir }).decision).toBe("deny");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
   it("preserves an explicitly advisory inherited config", () => {
     const dir = mkdtempSync(resolve(tmpdir(), "pe-default-"));
     writeFileSync(resolve(dir, "base.yml"), "version: 1\nextends: default\nfailOn: never\n");

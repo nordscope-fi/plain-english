@@ -66,9 +66,11 @@ After upgrading a settings-hook installation, run `plain-english init --agent <i
 This replaces older independent prompt or judge hooks that cannot read the runtime setting.
 The Claude plugin updates its bundled hooks without writing project settings.
 
-## What the advisory default means on each agent
+## How each agent handles explicit advisory settings
 
-`failOn: never` is the default, and it means "tell me, do not stop me". Six of
+Agent hooks refuse error findings by default so the agent can rewrite. File lint
+reports findings and exits 0 by default. An explicit `failOn: never` makes agent
+writes advisory too. Six of
 the eight adapters avoid `ask`, which requires an interactive answer. An adapter that emits
 an unsupported value can look installed and report nothing, or can turn advice
 into a refusal in a headless run.

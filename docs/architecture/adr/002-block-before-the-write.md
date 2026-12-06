@@ -18,7 +18,13 @@ mid-task, arguing with a gate.
 
 Every adapter checks the text about to be written: markdown content,
 commit message, pull-request or issue body, or issue-tracker comment.
-Strict mode refuses on the pre-tool event. Advisory mode uses either an
+Agent writes refuse error findings on the pre-tool event when project config omits
+`failOn`. File lint remains advisory by default. An explicit `failOn`, including one
+inherited through `extends`, governs both paths. New starter configs omit the key.
+Existing configs with `failOn: never` retain advisory writes. This default was
+approved with the gap-analysis follow-up in #167 on 2026-12-06.
+
+Advisory mode uses either an
 interactive question or the vendor's context field, which may arrive after
 the tool where the pre event cannot carry advice.
 
