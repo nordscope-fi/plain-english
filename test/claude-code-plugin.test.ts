@@ -14,7 +14,7 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { extname, relative, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { resolveRuleSet } from "../src/rules.ts";
 
@@ -33,7 +33,7 @@ function json(path: string): Record<string, unknown> {
  */
 describe("the plugin's hook files as the directory reads them", () => {
   // Control characters, zero-width and direction marks, line and paragraph separators, byte-order mark.
-  const INVISIBLE = new RegExp("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u2064\\uFEFF]");
+  const INVISIBLE = new RegExp("[\\^@-\\^H\\u000B\\^L\\^N-\\^_\\u007F\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u2064\\uFEFF]");
   const CORE_PATH = "skills/plain-english/scripts/core";
   const CORE = resolve(PLUGIN, CORE_PATH);
   const coreFiles = () => readdirSync(CORE).filter((name) => name.endsWith(".mjs")).map((name) => `${CORE_PATH}/${name}`);
@@ -687,5 +687,62 @@ describe("the plain-english skill as chat receives it", () => {
       rmSync(resolve(broken, "scripts/core/plugin-core.mjs"));
       expect(run(["reply"], "The build takes two minutes.", broken)).toMatchObject({ code: 2, report: { status: "unavailable" } });
     });
+  });
+});
+
+
+describe("the text-only Claude directory edition", () => {
+  const directory = resolve(ROOT, "integrations/claude-directory-plugin");
+
+  it("ships its own manifest and required documentation", () => {
+    expect(existsSync(directory)).toBe(true);
+    const manifest = json(resolve(directory, ".claude-plugin/plugin.json"));
+    expect(manifest).toMatchObject({ name: "plain-english", version: "1.0.0", license: "MIT" });
+    expect(typeof manifest["description"]).toBe("string");
+    expect(String(manifest["description"]).trim().length).toBeGreaterThan(0);
+    for (const key of ["hooks", "mcpServers", "lspServers", "bin", "commands", "agents"]) {
+      expect(manifest[key], key).toBeUndefined();
+    }
+    for (const path of ["README.md", "LICENSE", "skills/plain-english/SKILL.md"]) {
+      expect(existsSync(resolve(directory, path)), path).toBe(true);
+    }
+    const license = readFileSync(resolve(directory, "LICENSE"), "utf8");
+    expect(license).toContain("MIT License");
+    expect(license).toContain("Permission is hereby granted, free of charge");
+  });
+
+  it("contains only regular text and image files within the text size limit", () => {
+    expect(existsSync(directory)).toBe(true);
+    const text = new Set([".md", ".txt", ".json", ".yaml", ".yml"]);
+    const image = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"]);
+    let textBytes = 0;
+    for (const entry of readdirSync(directory, { recursive: true, withFileTypes: true })) {
+      const file = resolve(entry.parentPath, entry.name);
+      const path = relative(directory, file).replace(/\\/g, "/");
+      expect(entry.isSymbolicLink(), path).toBe(false);
+      expect(path, path).not.toMatch(/(?:^|\/)(?:hooks?|scripts?|mcp|node_modules|bin)(?:\/|$)|(?:^|\/)(?:\.?mcp(?:[-.]config)?\.json|package(?:-lock)?\.json|npm-shrinkwrap\.json|pnpm-lock\.ya?ml)$/i);
+      if (entry.isDirectory()) continue;
+      expect(entry.isFile(), path).toBe(true);
+      const extension = extname(path).toLowerCase();
+      expect(path === "LICENSE" || text.has(extension) || image.has(extension), path).toBe(true);
+      const facts = statSync(file);
+      expect(facts.mode & 0o111, path).toBe(0);
+      if (!image.has(extension)) textBytes += facts.size;
+    }
+    expect(textBytes).toBeLessThanOrEqual(500 * 1024);
+  });
+
+  it("provides instructions without claiming a script check and retains canonical reply guidance", () => {
+    expect(existsSync(directory)).toBe(true);
+    const skill = readFileSync(resolve(directory, "skills/plain-english/SKILL.md"), "utf8");
+    const prose = skill.replace(/\s+/g, " ");
+    expect(skill).toContain("This skill provides writing instructions.");
+    expect(prose).toMatch(/\b(?:does not|doesn't|no|without)\b[^.]{0,100}\b(?:scripts?|code|automatic(?:ally)?|execut(?:e|ion)|checks?|lint(?:er|ing)?)\b/i);
+    expect(skill).not.toMatch(/scripts\/check\.mjs|CLAUDE_SKILL_DIR|\b(?:run|execute|invoke)\s+(?:the\s+)?(?:script|checker|linter)\b/i);
+    const guidance = readFileSync(resolve(ROOT, "integrations/claude-code/output-styles/plain-english.md"), "utf8")
+      .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "")
+      .replace(/<!-- GENERATED[\s\S]*?-->\s*/, "")
+      .trim();
+    expect(skill).toContain(guidance);
   });
 });
