@@ -1480,18 +1480,18 @@ function mergeChat(base: ChatSection, overlay: ChatSection): ChatSection {
 }
 
 /** Load a project config, resolving `extends`. */
-export function loadConfig(path: string, io: CheckerIo = nodeIo): RuleSet {
+export function loadConfig(path: string, io: CheckerIo = nodeIo, fallback: FailOn = "never"): RuleSet {
   const text = io.read(path);
   if (text === undefined) throw new RuleError(`${path}: no such file`);
   const raw = parseSet(text, path);
   const overlay = toRuleSet(raw);
   const ext = raw.extends;
   let ruleset: RuleSet;
-  if (ext === undefined || ext === "default") ruleset = merge(loadDefault(io), overlay);
+  if (ext === undefined || ext === "default") ruleset = merge({ ...loadDefault(io), failOn: fallback }, overlay);
   else {
     if (typeof ext !== "string") throw new RuleError(`${path}: extends must be a string`);
     const basePath = io.path.isAbsolute(ext) ? ext : io.path.resolve(io.path.dirname(path), ext);
-    ruleset = merge(loadConfig(basePath, io), overlay);
+    ruleset = merge(loadConfig(basePath, io, fallback), overlay);
   }
   if (ruleset.profile) {
     const profile = readWritingProfile(io.path.resolve(io.path.dirname(path), ruleset.profile.file), io);
@@ -1511,18 +1511,18 @@ export function loadConfig(path: string, io: CheckerIo = nodeIo): RuleSet {
  * Find and load the ruleset for a directory: `.plain-english.yml` if present
  * anywhere from `from` up to the filesystem root, otherwise the built-in set.
  */
-export function resolveRuleSet(from: string, io: CheckerIo = nodeIo): RuleSet {
+export function resolveRuleSet(from: string, io: CheckerIo = nodeIo, fallback: FailOn = "never"): RuleSet {
   let dir = io.path.resolve(io.cwd, from);
   for (;;) {
     for (const name of [".plain-english.yml", ".plain-english.yaml"]) {
       const candidate = io.path.resolve(dir, name);
-      if (io.read(candidate) !== undefined) return compile(loadConfig(candidate, io));
+      if (io.read(candidate) !== undefined) return compile(loadConfig(candidate, io, fallback));
     }
     const parent = io.path.dirname(dir);
     if (parent === dir) break;
     dir = parent;
   }
-  return compile(loadDefault(io));
+  return compile({ ...loadDefault(io), failOn: fallback });
 }
 
 /**

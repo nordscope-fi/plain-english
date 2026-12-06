@@ -51,11 +51,11 @@ export interface HookResult {
 /** The ruleset a hook judges by, resolved from the directory it fired in. */
 export function ruleSetFor(cwd: string, io: CheckerIo): RuleSet {
   try {
-    return resolveRuleSet(io.path.resolve(io.cwd, cwd), io);
+    return resolveRuleSet(io.path.resolve(io.cwd, cwd), io, "error");
   } catch {
     io.notice(CONFIGURATION_UNAVAILABLE);
     const fallback = compile(loadDefault(io));
-    return { ...fallback, modelChecks: false, chat: { ...fallback.chat, failOn: "never" } };
+    return { ...fallback, failOn: "never", modelChecks: false, chat: { ...fallback.chat, failOn: "never" } };
   }
 }
 

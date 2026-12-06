@@ -270,6 +270,7 @@ which asks Cursor to rewrite the reply.
 
 ### Google Gemini CLI
 
+Retired for individual Google accounts. The adapter supports API key authentication\nand licensed Code Assist accounts. For personal Google sign-in, use Antigravity CLI.\n
 Reference: [Gemini CLI hooks](https://geminicli.com/docs/hooks/reference/).
 
 Gemini reads repository hooks from `.gemini/settings.json`. It asks for trust

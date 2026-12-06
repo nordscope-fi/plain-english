@@ -600,7 +600,7 @@ function decideSingle(
     texts = extractFromIssue(event.input);
   }
 
-  const ruleSet = opts.ruleSet ?? resolveRuleSet(projectDir, io);
+  const ruleSet = opts.ruleSet ?? resolveRuleSet(projectDir, io, "error");
 
   // A file the project has excluded is never judged, whichever channel it
   // arrives through.

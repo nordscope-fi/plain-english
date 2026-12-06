@@ -20,7 +20,7 @@ In a Claude Code session, version 2.1.293 or newer:
 /plugin install plain-english --marketplace nordscope-fi/plain-english
 ```
 
-The plugin runs checks automatically. With no project config, findings are advisory.
+The plugin checks writes automatically and refuses error findings so the agent can\nrewrite. Set `failOn: never` in the project config to make agent writes advisory.
 See [the plugin guide](integrations/claude-code-plugin/README.md) for configuration and
 supported checks. For another agent, see [the setup below](#add-it-to-a-coding-agent).
 
@@ -75,8 +75,7 @@ extends: default
 failOn: error
 ```
 
-Use `failOn: warn` to fail on warnings too. Use `failOn: never` to keep every run
-advisory.
+Use `failOn: warn` to fail on warnings too. File lint is advisory when this setting\nis omitted. Agent hooks refuse errors by default. An explicit `failOn: never` makes\nagent writes advisory too.
 
 ## What it checks
 
