@@ -195,8 +195,8 @@ describe("the docs command hook judges below the size threshold and skips above 
     const fake = readFileSync(resolve(binDir, "claude"), "utf8");
     writeFileSync(resolve(binDir, "vibe"), fake + `\nprintf 'VIBE_INCLUDE_PROJECT_CONTEXT=%s\\n' "$VIBE_INCLUDE_PROJECT_CONTEXT" >> "${sentinel}"\nprintf 'VIBE_SYSTEM_PROMPT_ID=%s\\n' "$VIBE_SYSTEM_PROMPT_ID" >> "${sentinel}"\n`);
     chmodSync(resolve(binDir, "vibe"), 0o755);
-    expect(runHook(payload(CLEAN_LINE), { withClaude: true, agent: "vibe", event: "post" }).called).toBe(false);
-    const optIn = { withClaude: true, agent: "vibe", event: "post", extraEnv: { PLAIN_ENGLISH_VIBE_JUDGE: "1" } };
+    expect(runHook(payload(CLEAN_LINE), { withClaude: true, agent: "vibe", event: "pre" }).called).toBe(false);
+    const optIn = { withClaude: true, agent: "vibe", event: "pre", extraEnv: { PLAIN_ENGLISH_VIBE_JUDGE: "1" } };
     expect(runHook(payload(CLEAN_LINE), optIn).called).toBe(true);
     expect(readFileSync(sentinel, "utf8")).toContain("VIBE_INCLUDE_PROJECT_CONTEXT=false");
     expect(readFileSync(sentinel, "utf8")).toContain("VIBE_SYSTEM_PROMPT_ID=minimal");

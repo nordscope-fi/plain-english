@@ -50,7 +50,7 @@ it.each([
   }
 });
 function hook(agent: string, payload: object, cwd = root) {
-  const env = { ...process.env, PLAIN_ENGLISH_CHAT_JUDGE: "1", PLAIN_ENGLISH_VIBE_JUDGE: "0" };
+  const env = { ...process.env, PLAIN_ENGLISH_CHAT_JUDGE: "0", PLAIN_ENGLISH_VIBE_JUDGE: "0" };
   delete env["CLAUDE_PROJECT_DIR"];
   const out = spawnSync(process.execPath, [CLI, "hook", "chat", "--agent", agent], {
     cwd, env, input: JSON.stringify(payload), encoding: "utf8",
