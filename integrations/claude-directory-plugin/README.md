@@ -7,12 +7,9 @@ and editing strength you ask for.
 
 ## Use the writing guidance
 
-This directory edition is prepared for Anthropic's plugin directory. Its
-submission and review status are tracked in the repository. [Directory status](https://github.com/nordscope-fi/plain-english/issues/77)
-
-Once this edition is published, enable Plain English in Claude's plugin
-directory. Ask Claude to use the plain-english skill when writing or reviewing
-prose. Where the app offers a skill picker, select it there.
+Find **Plain English** in Claude’s [plugin directory](https://claude.ai/plugins)
+and enable it. Ask Claude to use the plain-english skill when writing or
+reviewing prose. Where the app offers a skill picker, select it there.
 
 For a review, supply the passage, its intended reader and how much you want
 changed. Claude uses the guidance to explain clear problems and suggest
