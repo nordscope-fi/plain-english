@@ -694,7 +694,7 @@ function readabilityFindings(
           rule,
           0,
           Math.min(text.length, firstLineEnd(text)),
-          `${words} words of prose, over ${max}.` + (rule.message ? ` ${rule.message}` : ""),
+          `${words} words of prose, over ${max}. Cut at least ${words - max} words.` + (rule.message ? ` ${rule.message}` : ""),
         );
       }
       continue;
