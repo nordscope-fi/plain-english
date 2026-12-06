@@ -83,7 +83,7 @@ The repository marketplace and Anthropic's directory are separate publication ro
 
 ### Submit the directory listing
 
-Open the signed-in account owner's developer portal and continue the existing submission. The owner submitted 1.17.2 on October 10, 2026. The latest recorded status is 1.17.4, "With a reviewer: Content policy review", from the same day. Check that submission for the current result. [Developer portal](https://claude.ai/directory/manage) · [Recorded review status](https://github.com/nordscope-fi/plain-english/issues/77#issuecomment-6101498173)
+Open the signed-in account owner's developer portal and continue the existing submission. On December 6, 2026, the portal showed "Needs changes" because a line-ending rule in `.gitattributes` stopped the scan before it read the plugin. The scanner asks for `eol=lf` on each applicable line-ending rule. After the fix reaches `main`, select **Submit latest version** in the existing submission. [Developer portal](https://claude.ai/directory/manage) · [Recorded scan result](https://github.com/nordscope-fi/plain-english/issues/77#issuecomment-7459552366)
 
 | Field | Prepared value |
 |---|---|
