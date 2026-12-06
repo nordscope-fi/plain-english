@@ -616,6 +616,17 @@ const pluginCore = { name: "plugin-core", setup(b) {
     const missed = LIBRARY_EDITS.filter((entry) => !edited.has(entry)).map((entry) => entry.file);
     if (missed.length) throw new Error(`No bundled file matched ${missed.join(", ")}; update scripts/build-plugin.mjs.`);
   });
+  // Offset mapping decodes CommonMark references. Reuse the Markdown parser's
+  // decoder so the plugin carries no second HTML decoder or encoded table.
+  b.onResolve({ filter: /^entities$/ }, (args) => {
+    if (!/[\\/]src[\\/]sentences\.ts$/.test(args.importer)) throw new Error(`Unexpected entities import from ${args.importer}; update scripts/build-plugin.mjs.`);
+    return { path: "markdown-decode", namespace: "plain-english-markdown-decode" };
+  });
+  b.onLoad({ filter: /.*/, namespace: "plain-english-markdown-decode" }, () => ({
+    contents: "export { decodeString as decodeHTMLStrict } from 'micromark-util-decode-string';",
+    resolveDir: root,
+    loader: "js",
+  }));
   // The sentence layer gives the Markdown converter a file only for its text
   // and its message list. vfile's class keeps its path behind getters and
   // setters, which the directory names; the plugin's file is plain data.
