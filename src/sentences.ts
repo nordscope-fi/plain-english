@@ -67,7 +67,7 @@ function parseSentences(text: string): NlcstNode | null {
       const raw = text.slice(node.position!.start.offset, node.position!.end.offset);
       // Markdown drops continuation indentation before the sentence parser
       // assigns positions. Keep that whitespace so later offsets stay valid.
-      if (raw.replace(/(\\r?\\n)[ \\t]+/g, "$1") === node.value) node.value = raw;
+      if (raw.replace(/(\r?\n)[ \t]+/g, "$1") === node.value) node.value = raw;
     });
     // A real VFile is required. A duck-typed object with `value` and
     // `toString` is rejected with "mdast-util-to-nlcst expected file".
