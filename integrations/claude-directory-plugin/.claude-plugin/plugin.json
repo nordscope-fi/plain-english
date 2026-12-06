@@ -1,0 +1,17 @@
+{
+  "name": "plain-english",
+  "version": "1.0.0",
+  "description": "Plain-English writing and review guidance for Claude chat, Cowork and Claude Code.",
+  "author": {
+    "name": "Nordscope",
+    "url": "https://github.com/nordscope-fi"
+  },
+  "homepage": "https://github.com/nordscope-fi/plain-english/tree/main/integrations/claude-directory-plugin",
+  "repository": "https://github.com/nordscope-fi/plain-english",
+  "license": "MIT",
+  "keywords": [
+    "writing",
+    "editing",
+    "prose"
+  ]
+}

@@ -79,27 +79,50 @@ The same script moves the `version` in the Claude Code plugin's manifest, `integ
 
 The release also creates the native plugin tag `plain-english--vX.Y.Z` at the same commit as `vX.Y.Z`. The GitHub Release carries a standalone compressed mod archive (ZIP) and its SHA-256 checksum. CI validates the repository marketplace and plugin, tests cancellation, and extracts the archive to check that its bundled CLI matches the package version.
 
-The repository marketplace and Anthropic's directory are separate publication routes. Publishing this repository makes its marketplace available to Claude Code; it does not create a directory listing. The directory requires an initial submission from the account owner. Its listing can then follow `main` and scan new commits. By default a person publishes each passing version; automatic publication depends on Anthropic's assigned setting. A version held for review still needs a person. The bundled CLI exceeds the directory's individual-file review threshold of 256 kibibytes (KiB), so later versions can require review too. See [Anthropic's submission checklist](https://claude.com/docs/plugins/pre-submission-checklist).
+The repository marketplace and Anthropic's directory use separate packages.
+The marketplace plugin lives at `integrations/claude-code-plugin`. The
+directory edition at `integrations/claude-directory-plugin` supplies writing
+and review instructions for Claude apps. Its manifest starts at `1.0.0` and
+versions independently of the npm package. Directory publication follows the
+portal's assigned publishing setting and review result.
 
 ### Submit the directory listing
 
-Open the signed-in account owner's developer portal and continue the existing submission. On December 6, 2026, the portal showed "Needs changes" because a line-ending rule in `.gitattributes` stopped the scan before it read the plugin. The scanner asks for `eol=lf` on each applicable line-ending rule. After the fix reaches `main`, select **Submit latest version** in the existing submission. [Developer portal](https://claude.ai/directory/manage) · [Recorded scan result](https://github.com/nordscope-fi/plain-english/issues/77#issuecomment-7459552366)
+On December 6, 2026, the portal evaluated v2.0.0 at `afaaa78`. The
+line-ending preflight passed, then the directory policy refused the version
+because its mod and source files require organization verification.
+[Recorded policy result](https://github.com/nordscope-fi/plain-english/issues/77#issuecomment-7459652848)
+
+Create a new submission for the directory edition through the signed-in
+account owner's developer portal. Anthropic fixes a submission's repository
+and folder when it is first submitted. A different folder requires a new
+submission. [Developer portal](https://claude.ai/directory/manage) · [Anthropic's submission rule](https://claude.com/docs/plugins/submit#change-the-tracked-branch-or-tag)
 
 | Field | Prepared value |
 |---|---|
 | Name | Plain English |
 | Source repository | `nordscope-fi/plain-english` |
-| Plugin directory | `integrations/claude-code-plugin` |
+| Plugin directory | `integrations/claude-directory-plugin` |
 | Tracked branch | `main` |
-| Description | Checks prose in document writes, messages and replies in Claude Code. Findings quote the passage and explain how to fix it. |
+| Description | Writing and review guidance for replies, emails, reports and documents in Claude apps. |
 | Licence | MIT |
 | Support | <https://github.com/nordscope-fi/plain-english/issues> |
 
-The directory disclosure should describe the shipped mod. Pattern checks run inside Claude Code. Optional model checks ask the session's configured model through Claude Code, with the user's account. They can receive the complete proposed document, including code, quotations and personal data, or a reply and its last question. Excluded paths and paths outside the project are skipped before these calls. Set `modelChecks: false` to disable them.
+Keep the directory package's non-image files within 500 kibibytes (KiB).
+The portal allows Markdown, text, JSON, YAML, and images in `PNG`, `JPEG`,
+`GIF`, `WebP` or `ICO` format. This edition ships a manifest, Markdown
+writing skill, README, licence text and the existing Plain English icon.
 
-Each extra check receives the submitted prose and context as a standalone request. The host conversation follows Claude Code's normal storage behavior, and provider retention follows the account and provider settings. The mod runs inside Claude Code's process and uses its model connection for the extra checks. Recent findings, turn identifiers and counters stay in session memory. It writes an exception in the project config after the person approves and confirms it. [Plugin data handling](../integrations/claude-code-plugin/README.md#what-it-reads-writes-and-sends)
+The directory disclosure should describe these instructions. Claude uses the
+writing skill within the person's conversation to draft or review prose.
+Supplied drafts can contain personal data. The Claude app, provider and
+account settings govern conversation processing and retention.
+[Directory edition data handling](../integrations/claude-directory-plugin/README.md#how-your-draft-is-handled)
 
-The owner must review the portal's account permissions and compliance acknowledgments. Do not pre-answer them from this checklist. The current event-checking mod targets Claude Code; do not promise equivalent enforcement in Claude chat or Cowork. The directory is also separate from the official Claude Code marketplace. These distinctions follow [Anthropic's publishing guide](https://code.claude.com/docs/en/plugins/publish), [submission guide](https://claude.com/docs/plugins/submit) and [platform support table](https://claude.com/docs/plugins/platform-support).
+The account owner reviews and approves the portal's permissions,
+data-handling answers and compliance acknowledgments before submission.
+Record the new submission and its review result in the listing issue.
+[Listing issue](https://github.com/nordscope-fi/plain-english/issues/77)
 
 `release.yml` verifies before it publishes: build, tests, the private-reference check over tree and history, the dogfood lint, the generated-file drift check, `publint` and `arethetypeswrong`. A tag push is checked against `package.json` first, because a tag that disagrees would publish something other than what it claims to be. It also runs the full CI matrix across Linux, Windows and macOS on Node 20, 22 and 24, because a publish gate weaker than the pull-request gate let `v0.2.0` ship with a red Windows job. Then it tags and publishes.
 
