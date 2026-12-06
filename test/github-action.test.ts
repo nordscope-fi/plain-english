@@ -28,7 +28,7 @@ describe("declared GitHub Action thresholds", () => {
     for (const local of ["never", "error", "warn"]) {
       const cwd = resolve(root, `${input}-${local}`); mkdirSync(cwd);
       writeFileSync(resolve(cwd, ".plain-english.yml"), `version: 1\nextends: default\nfailOn: ${local}\n`);
-      for (const [text, severity] of [["We leverage this approach.", "error"], ["The cache silently expires.", "warn"], ["The cache expires hourly.", "none"]]) {
+      for (const [text, severity] of [["The cache failed — retry.", "error"], ["The cache silently expires.", "warn"], ["The cache expires hourly.", "none"]]) {
         writeFileSync(resolve(cwd, "notes.md"), text!);
         const artifact = run("Write SARIF", input, cwd);
         expect(artifact.status, artifact.stderr).toBe(0);

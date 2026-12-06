@@ -52,7 +52,7 @@ it.skipIf(process.platform === "win32").each(
   expect(run("notes.md").includes('"permissionDecision":"deny"')).toBe(outcome === "rejecting");
   expect(existsSync(calls)).toBe(outcome !== "missing");
   if (outcome === "missing" || outcome === "failed") {
-    expect(run("notes.md", "We leverage this approach.")).toContain('"permissionDecision":"deny"');
+    expect(run("notes.md", "The cache failed — retry.")).toContain('"permissionDecision":"deny"');
   }
   for (const [settings, path] of [
     ["modelChecks: true\nexclude: [secret.md]", "secret.md"],

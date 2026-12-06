@@ -5,11 +5,12 @@ import { resolve } from "node:path";
 import { ackPath, decide, type Decision } from "../src/adapters/hook.ts";
 import { PROFILES, agentIds, byId, resolveProfile } from "../src/agents/registry.ts";
 import { parseApplyPatch } from "../src/agents/fields.ts";
-import { compile, loadDefault, type RuleSet } from "../src/rules.ts";
+import { compile, type RuleSet } from "../src/rules.ts";
+import { fixtureRules } from "./fixture-rules.ts";
 import { CHAT_HOOK_TIMEOUT_MS, CHAT_HOOK_TIMEOUT_SECONDS } from "../src/chat/budget.ts";
 
 const BAD = "We leverage this.";
-const advisory: RuleSet = compile({ ...loadDefault(), failOn: "never" });
+const advisory: RuleSet = compile({ ...fixtureRules(), failOn: "never" });
 
 function inTmp<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(resolve(tmpdir(), "pe-agent-"));
@@ -175,7 +176,7 @@ describe("each profile speaks its own wire format", () => {
   it("copilot puts the decision at the top level", () => {
     inTmp((dir) => {
       const profile = byId("copilot")!;
-      const decision = decide(profile.parse(write(dir)), "docs", { projectDir: dir, ruleSet: compile({ ...loadDefault(), failOn: "error" }) });
+      const decision = decide(profile.parse(write(dir)), "docs", { projectDir: dir, ruleSet: compile({ ...fixtureRules(), failOn: "error" }) });
       const out = JSON.parse(profile.emit(decision, "pre").stdout);
       expect(out.permissionDecision).toBe("deny");
       expect(out.permissionDecisionReason).toContain("leverage");
@@ -219,7 +220,7 @@ describe("each profile speaks its own wire format", () => {
       const codex = byId("codex")!;
       const d = decide(codex.parse(write(dir)), "docs", {
         projectDir: dir,
-        ruleSet: compile({ ...loadDefault(), failOn: "error" }),
+        ruleSet: compile({ ...fixtureRules(), failOn: "error" }),
       });
       const out = JSON.parse(codex.emit(d, "pre").stdout);
       expect(out.hookSpecificOutput.permissionDecision).toBe("deny");
@@ -243,7 +244,7 @@ describe("each profile speaks its own wire format", () => {
       const cursor = byId("cursor")!;
       const d = decide(cursor.parse(write(dir)), "docs", {
         projectDir: dir,
-        ruleSet: compile({ ...loadDefault(), failOn: "error" }),
+        ruleSet: compile({ ...fixtureRules(), failOn: "error" }),
       });
       const out = JSON.parse(cursor.emit(d, "pre").stdout);
       expect(out.permission).toBe("deny");
@@ -362,7 +363,7 @@ describe("the advisory tier reaches agents that discard `ask`", () => {
     // honoured the same setting.
     inTmp((dir) => {
       const warnOnly = "The OIDC check runs first.";
-      const strictWarn = compile({ ...loadDefault(), failOn: "warn" });
+      const strictWarn = compile({ ...fixtureRules(), failOn: "warn" });
       const claude = byId("claude-code")!;
       const d = decide(claude.parse(write(dir, warnOnly)), "docs", {
         projectDir: dir,
@@ -545,7 +546,7 @@ describe("copilot accepts its native camelCase envelope too", () => {
       const patch = `*** Begin Patch\n*** Add File: notes.md\n+The cache expires.\n*** Add File: source.ts\n+${BAD}\n*** Add File: ignored.md\n+${BAD}\n*** End Patch\n`;
       const event = byId("copilot")!.parse({ tool_name: "Edit", tool_input: patch, cwd: dir });
       expect(event.tool).toBe("patch");
-      const ruleSet = compile({ ...loadDefault(), failOn: "error", exclude: ["ignored.md"] });
+      const ruleSet = compile({ ...fixtureRules(), failOn: "error", exclude: ["ignored.md"] });
       expect(decide(event, "docs", { projectDir: dir, ruleSet }).decision).toBe("allow");
     });
   });
@@ -794,7 +795,7 @@ describe("mistral vibe", () => {
       const vibe = byId("vibe")!;
       const d = decide(vibe.parse(vibeWrite(dir)), "docs", {
         projectDir: dir,
-        ruleSet: compile({ ...loadDefault(), failOn: "error" }),
+        ruleSet: compile({ ...fixtureRules(), failOn: "error" }),
       });
       const out = JSON.parse(vibe.emit(d, "pre").stdout);
       expect(out.decision).toBe("deny");
@@ -812,7 +813,7 @@ describe("mistral vibe", () => {
       const vibe = byId("vibe")!;
       const d = decide(vibe.parse(vibeWrite(dir)), "docs", {
         projectDir: dir,
-        ruleSet: compile({ ...loadDefault(), failOn: "error" }),
+        ruleSet: compile({ ...fixtureRules(), failOn: "error" }),
       });
       const out = JSON.parse(vibe.emit(d, "pre").stdout);
       expect(out.reason.startsWith("plain-english")).toBe(false);
@@ -824,7 +825,7 @@ describe("mistral vibe", () => {
       const vibe = byId("vibe")!;
       const d = decide(vibe.parse(vibeWrite(dir)), "docs", {
         projectDir: dir,
-        ruleSet: compile({ ...loadDefault(), failOn: "error" }),
+        ruleSet: compile({ ...fixtureRules(), failOn: "error" }),
       });
       const out = JSON.parse(vibe.emitChat!(d, "post_agent").stdout);
       expect(out.decision).toBe("deny");

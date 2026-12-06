@@ -43,7 +43,7 @@ describe("checkDraft on a reply", () => {
     expect(report.kind).toBe("reply");
     expect(ids(report)).toEqual(expect.arrayContaining(["affirmation-opener", "leverage"]));
     const leverage = report.findings.find((f) => f.ruleId === "leverage");
-    expect(leverage).toMatchObject({ severity: "error", line: 1, quote: "leverage" });
+    expect(leverage).toMatchObject({ severity: "warn", line: 1, quote: "leverage" });
     expect(leverage?.message.length).toBeGreaterThan(0);
   });
 

@@ -451,7 +451,7 @@ describe("the chat gate", () => {
    */
   describe("the reply limits get a second opinion", () => {
     const long = Array.from({ length: 65 }, (_, i) => `Point ${i} is settled.`).join(" ");
-    const banned = long + " We leverage a seamless approach.";
+    const banned = long + " As an AI, the result is ready.";
 
     it("waives a length the reader asked for", () => {
       const d = decideChat(reply(long), {
@@ -528,7 +528,7 @@ describe("the chat gate", () => {
     });
 
     it("is never asked about a rule it has no business waiving", () => {
-      // A banned term is failing too, so the answer is already settled and the
+      // Assistant residue is failing too, so the answer is already settled and the
       // model call would be spent to change nothing.
       let asked = false;
       const d = decideChat(reply(banned), {
@@ -578,8 +578,8 @@ describe("the chat gate", () => {
 
   it("does not let a main reply's refusal silence its helper", () => {
     const opts = { projectDir: home, ruleSet: strict, promptId: "same-human-turn" };
-    expect(decideChat(reply("We leverage this."), opts).allow).toBe(false);
-    const helper = { ...reply("We leverage this."), isSubagent: true, source: "helper.jsonl" };
+    expect(decideChat(reply("As an AI, the result is ready."), opts).allow).toBe(false);
+    const helper = { ...reply("As an AI, the result is ready."), isSubagent: true, source: "helper.jsonl" };
     expect(decideChat(helper, opts).allow).toBe(false);
     expect(decideChat(helper, opts).allow).toBe(true);
   });
@@ -601,52 +601,52 @@ describe("the chat gate", () => {
     // by the time anything objects to it.
     expect(base.failOn).toBe("never");
     expect(base.chat.failOn).toBe("error");
-    const d = decideChat(reply("We leverage a seamless approach."), {
+    const d = decideChat(reply("As an AI, the result is ready."), {
       projectDir: home,
       ruleSet: base,
     });
     expect(d.allow).toBe(false);
-    expect(d.reason).toContain("leverage");
+    expect(d.reason).toContain("as-an-ai");
   });
 
   it("still reports without holding up a turn when a project asks for that", () => {
     const quiet = { ...base, chat: { ...base.chat, failOn: "never" as const } };
-    const d = decideChat(reply("We leverage a seamless approach."), {
+    const d = decideChat(reply("As an AI, the result is ready."), {
       projectDir: home,
       ruleSet: quiet,
     });
     expect(d.allow).toBe(true);
-    expect(d.advisory).toContain("leverage");
+    expect(d.advisory).toContain("as-an-ai");
   });
 
   it("blocks under strict mode and hands the findings to the model", () => {
-    const d = decideChat(reply("We leverage a seamless approach."), {
+    const d = decideChat(reply("As an AI, the result is ready."), {
       projectDir: home,
       ruleSet: strict,
       promptId: "p1",
     });
     expect(d.allow).toBe(false);
     expect(d.decision).toBe("deny");
-    expect(d.reason).toContain("leverage");
+    expect(d.reason).toContain("as-an-ai");
   });
 
   it("blocks a turn at most once, so a rewrite cannot loop", () => {
     // The failure this prevents: block, the model rewrites, the rewrite trips
     // another rule, block again, forever, with a person watching it.
     const opts = { projectDir: home, ruleSet: strict, promptId: "p1" };
-    expect(decideChat(reply("We leverage this."), opts).allow).toBe(false);
-    const second = decideChat(reply("We utilize this instead."), opts);
+    expect(decideChat(reply("As an AI, the result is ready."), opts).allow).toBe(false);
+    const second = decideChat(reply("As a large language model, the result is ready."), opts);
     expect(second.allow).toBe(true);
-    expect(second.advisory).toContain("utiliz");
+    expect(second.advisory).toContain("as-an-ai");
   });
 
   it("blocks again on a new turn", () => {
     expect(
-      decideChat(reply("We leverage this."), { projectDir: home, ruleSet: strict, promptId: "a" })
+      decideChat(reply("As an AI, the result is ready."), { projectDir: home, ruleSet: strict, promptId: "a" })
         .allow,
     ).toBe(false);
     expect(
-      decideChat(reply("We leverage this."), { projectDir: home, ruleSet: strict, promptId: "b" })
+      decideChat(reply("As an AI, the result is ready."), { projectDir: home, ruleSet: strict, promptId: "b" })
         .allow,
     ).toBe(false);
   });
@@ -654,7 +654,7 @@ describe("the chat gate", () => {
   it("never blocks when the agent says this turn is already a hook's doing", () => {
     // Both Claude Code and Copilot document stop_hook_active for exactly this.
     // Ignoring it means building a worse version of the guard they gave you.
-    const d = decideChat(reply("We leverage this."), {
+    const d = decideChat(reply("As an AI, the result is ready."), {
       projectDir: home,
       ruleSet: strict,
       promptId: "fresh",
@@ -677,22 +677,22 @@ describe("the chat gate", () => {
     it("blocks a second time when the rewrite turns out to be unreadable", () => {
       const opts = { projectDir: home, ruleSet: strict, promptId: "d1" };
       expect(decideChat(reply(dash), opts).allow).toBe(false);
-      const second = decideChat(reply("We leverage this."), {
+      const second = decideChat(reply("As an AI, the result is ready."), {
         ...opts,
         stopHookActive: true,
       });
       expect(second.allow).toBe(false);
-      expect(second.reason).toContain("leverage");
+      expect(second.reason).toContain("as-an-ai");
     });
 
     it("stops at two, so a rewrite still cannot loop", () => {
       const opts = { projectDir: home, ruleSet: strict, promptId: "d2" };
       expect(decideChat(reply(dash), opts).allow).toBe(false);
       expect(
-        decideChat(reply("We leverage this."), { ...opts, stopHookActive: true }).allow,
+        decideChat(reply("As an AI, the result is ready."), { ...opts, stopHookActive: true }).allow,
       ).toBe(false);
       expect(
-        decideChat(reply("We utilize this."), { ...opts, stopHookActive: true }).allow,
+        decideChat(reply("As a large language model, the result is ready."), { ...opts, stopHookActive: true }).allow,
       ).toBe(true);
     });
 
@@ -704,16 +704,16 @@ describe("the chat gate", () => {
 
     it("does not retry a block that already named something else", () => {
       const opts = { projectDir: home, ruleSet: strict, promptId: "d4" };
-      expect(decideChat(reply("We leverage this."), opts).allow).toBe(false);
+      expect(decideChat(reply("As an AI, the result is ready."), opts).allow).toBe(false);
       expect(
-        decideChat(reply("We utilize this."), { ...opts, stopHookActive: true }).allow,
+        decideChat(reply("As a large language model, the result is ready."), { ...opts, stopHookActive: true }).allow,
       ).toBe(true);
     });
   });
 
   it("is waived by the ack file, like every other channel", () => {
     writeFileSync(resolve(home, ".plain-english-ack-chat"), "");
-    const d = decideChat(reply("We leverage this."), {
+    const d = decideChat(reply("As an AI, the result is ready."), {
       projectDir: home,
       ruleSet: strict,
       promptId: "p9",
@@ -736,11 +736,11 @@ describe("the chat gate", () => {
     expect(path).toContain("plain-english-chat-");
 
     const opts = { projectDir: home, ruleSet: strict, promptId: "p1" };
-    expect(decideChat(reply("We leverage this."), opts).allow).toBe(false);
+    expect(decideChat(reply("As an AI, the result is ready."), opts).allow).toBe(false);
     // Eleven minutes later the window has passed and the gate works again,
     // rather than a stale file silencing it forever.
     const later = Date.now() + 11 * 60 * 1000;
-    expect(decideChat(reply("We leverage this."), { ...opts, now: later }).allow).toBe(false);
+    expect(decideChat(reply("As an AI, the result is ready."), { ...opts, now: later }).allow).toBe(false);
   });
 
   it("refuses to be handed to the write-path decider", () => {
@@ -1429,7 +1429,7 @@ describe("a refusal is held to the rules it enforces", () => {
     // put an em dash in the refusal. A linter that emits the thing it bans has
     // nothing to say, so an unusable reason falls back to the word count.
     expect(usableReason("The reply never answers it — it repeats one line.", set)).toBe(false);
-    expect(usableReason("We leverage a seamless approach.", set)).toBe(false);
+    expect(usableReason("We leverage a seamless approach.", set)).toBe(true);
   });
 
   it("keeps a reason that only trips a warning", () => {

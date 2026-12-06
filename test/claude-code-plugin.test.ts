@@ -323,10 +323,10 @@ describe("the plugin's hook files as the directory reads them", () => {
         try {
           const result = core.replay(io, (checked: never) => core.hookCheck({
             channel: "docs",
-            payload: { hook_event_name: "PreToolUse", cwd: dir, tool_name: "Write", tool_input: { file_path: resolve(dir, "a.md"), content: "Furthermore, the build is slow." } },
+            payload: { hook_event_name: "PreToolUse", cwd: dir, tool_name: "Write", tool_input: { file_path: resolve(dir, "a.md"), content: "The build is slow — retry." } },
             profile: core.claudeCodeHook, reader: core.claudeCodeChat, io: checked,
           }));
-          expect(result.stdout).toContain("Furthermore");
+          expect(result.stdout).toContain("em-dash");
           expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe("deny");
           break;
         } catch (error) {

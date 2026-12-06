@@ -89,27 +89,28 @@ punctuation:
     message: "An en dash used as a sentence break is the same tell as an em dash."
 
 rules:
+  # Word cues warn because replacing a word does not establish a better sentence.
   # ---------------------------------------------------------------- stock transitions
   - id: furthermore
-    severity: error
+    severity: warn
     family: empty-framing
     match: "\\bfurthermore\\b"
     message: "Start the sentence with its own point."
 
   - id: moreover
-    severity: error
+    severity: warn
     family: empty-framing
     match: "\\bmoreover\\b"
     message: "Start the sentence with its own point."
 
   - id: in-conclusion
-    severity: error
+    severity: warn
     family: empty-framing
     match: "\\bin conclusion\\b"
     message: "State the conclusion. Do not announce it."
 
   - id: worth-noting
-    severity: error
+    severity: warn
     family: empty-framing
     # The tell is a verb of noticing, so the list is closed: note, understand,
     # remember and their neighbours. "It is important to test the migration"
@@ -118,7 +119,7 @@ rules:
     message: "If it is worth noting, note it."
 
   - id: at-the-end-of-the-day
-    severity: error
+    severity: warn
     family: empty-framing
     # Only the discourse-marker use (followed by a comma). The literal temporal
     # sense ("the batch runs at the end of the day") stays legal.
@@ -126,7 +127,7 @@ rules:
     message: "Cut the phrase and state the point."
 
   - id: lets-dive-in
-    severity: error
+    severity: warn
     family: empty-framing
     match: "\\blet'?s dive in\\b"
     message: "Start with the content."
@@ -182,7 +183,7 @@ rules:
 
   # ---------------------------------------------------------------- corporate verbs
   - id: leverage
-    severity: error
+    severity: warn
     match: "\\bleverag(e|es|ed|ing)\\b"
     unless:
       # Finance and engineering senses are real terms.
@@ -192,25 +193,25 @@ rules:
     message: "Use 'use'."
 
   - id: utilize
-    severity: error
+    severity: warn
     # Deliberately does not match 'utilization', a real capacity-planning term.
     match: "\\butiliz(e|es|ed|ing)\\b|\\butilis(e|es|ed|ing)\\b"
     message: "Use 'use'."
 
   - id: delve
-    severity: error
+    severity: warn
     match: "\\bdelv(e|es|ed|ing)\\b"
     message: "Use 'look at', 'read', or 'go through'."
 
   - id: showcase
-    severity: error
+    severity: warn
     match: "\\bshowcas(e|es|ed|ing)\\b"
     unless:
       - "\\b(glass|display|trophy|museum)\\s+showcase\\b"
     message: "Use 'show'."
 
   - id: boasts
-    severity: error
+    severity: warn
     match: "\\bboasts\\b"
     unless:
       - "\\bboasts?\\s+about\\b"
@@ -229,7 +230,7 @@ rules:
 
   # ---------------------------------------------------------------- buzzwords
   - id: seamless
-    severity: error
+    severity: warn
     family: promotional-language
     match: "\\bseamless(ly)?\\b"
     unless:
@@ -238,7 +239,7 @@ rules:
     message: "Say what actually happens, or cut the word."
 
   - id: cutting-edge
-    severity: error
+    severity: warn
     family: promotional-language
     # Bounded so 'cutting edges of the sheet' does not match.
     match: "\\bcutting[- ]edge\\b"
@@ -253,38 +254,38 @@ rules:
     message: "Say which parts you mean."
 
   - id: synergy
-    severity: error
+    severity: warn
     family: promotional-language
     match: "\\bsynerg(y|ies|istic|istically)\\b"
     message: "Name the actual benefit."
 
   - id: paradigm-shift
-    severity: error
+    severity: warn
     family: promotional-language
     match: "\\bparadigm shift\\b"
     message: "Say what changed."
 
   - id: game-changer
-    severity: error
+    severity: warn
     family: promotional-language
     match: "\\bgame[- ]chang(er|ing)\\b"
     message: "Say what it changes."
 
   - id: unlock-the
-    severity: error
+    severity: warn
     family: promotional-language
     # Only the marketing sense. 'unlock the door' and 'unlock the account' pass.
     match: "\\bunlock (the|your) (potential|power|value|secret|secrets|full)\\b"
     message: "Say what becomes possible."
 
   - id: elevate-your
-    severity: error
+    severity: warn
     family: promotional-language
     match: "\\belevate your\\b"
     message: "Say what improves."
 
   - id: in-todays-x
-    severity: error
+    severity: warn
     match: "\\bin today'?s (fast[- ]paced|digital|business|competitive|modern)\\b"
     message: "Cut the opener and start with the point."
 
@@ -361,7 +362,7 @@ rules:
     message: "Say what the process actually does."
 
   - id: load-bearing
-    severity: error
+    severity: warn
     match: "\\bload[- ]bearing\\b"
     unless:
       # Structural engineering sense.
@@ -475,10 +476,8 @@ rules:
   # naming every live rule, so forty-five ids would mean ninety corpus entries
   # asserting the same thing in ninety ways.
   #
-  # THE SPLIT is whether the word has a real sense worth protecting. Puffery
-  # blocks, because there is no technical reading of "tapestry" to preserve. A
-  # metaphor borrowed into engineering warns, because the writer may be quoting
-  # somebody, or writing about the literal thing, and no pattern can tell.
+  # Domain exceptions protect literal and technical uses. Word cues warn:
+  # changing the word alone does not establish whether the sentence improved.
   #
   # Fifteen further candidates are deliberately absent: surface, vector,
   # primitive, features, enhance, crucial, seam, spine, ratchet, intricate,
@@ -487,7 +486,7 @@ rules:
   # evidence is how this file acquired the false positives it has twice had to
   # remove. They wait on `plain-english record` output over real documents.
   - id: puffery-nouns
-    severity: error
+    severity: warn
     match: "\\b(tapestry|testament|indelible mark)\\b"
     unless:
       # The book, and the legal phrase. Both are the literal noun.
@@ -496,30 +495,30 @@ rules:
     message: "Say what happened. A result is not a testament to anything."
 
   - id: pivotal
-    severity: error
+    severity: warn
     match: "\\bpivotal\\b"
     message: "Say what it changed."
 
   - id: promotional-adjectives
-    severity: error
+    severity: warn
     family: promotional-language
     match: "\\b(vibrant|breathtaking|groundbreaking|stunning|nestled|must-visit)\\b"
     message: "Describe it neutrally, or give the number."
 
   - id: evolving-landscape
-    severity: error
+    severity: warn
     match: "\\b(ever-)?(evolving|changing|shifting)\\s+(landscape|world|field|environment)\\b"
     message: "Name what changed and when."
 
   - id: abstract-landscape
-    severity: error
+    severity: warn
     # The abstract sense only. A photograph, a garden and a monitor all have a
     # literal landscape and none of them is the tell.
     match: "\\b(technology|technological|competitive|digital|business|security|threat|regulatory|marketing)\\s+landscape\\b"
     message: "Name the thing that changed, or the competitors."
 
   - id: deeply-rooted
-    severity: error
+    severity: warn
     match: "\\bdeeply[- ]rooted\\b"
     message: "Say where it comes from."
 
@@ -532,7 +531,7 @@ rules:
   # "address the root cause" stay legal. Matching those would punish the fact
   # they describe rather than the way it is written.
   - id: inflated-significance
-    severity: error
+    severity: warn
     family: promotional-language
     match: "\\b(a stark reminder|unwavering commitment|transformative power|relentless pursuit|pav(e|es|ed|ing) the way for (the )?future|a significant step forward)\\b"
     message: "State what changed or what the evidence shows."
@@ -634,6 +633,11 @@ rules:
     message: "Name the source, or cut the claim."
 
 readability:
+  - id: bold-led-list
+    severity: warn
+    kind: bold-led-list
+    message: "Remove the bold label and make each bullet a complete point."
+
   - id: unglossed-term
     severity: warn
     # An acronym of three or more letters, or a camel-cased name. Reported on

@@ -677,6 +677,24 @@ function readabilityFindings(
   };
 
   for (const rule of active) {
+    if (rule.kind === "bold-led-list") {
+      const prose = maskNonProse(text, { maskComments: true });
+      const proseLines = prose.split("\n");
+      for (const match of text.matchAll(/^[ \t]*(?:[-+*]|\d+[.)])[ \t]+\*\*[^*\n]+?(?:[.:]\*\*|\*\*[.:])[ \t]+(?=\S)/gm)) {
+        const start = match.index + match[0].indexOf("**");
+        const end = match.index + match[0].trimEnd().length;
+        if (!prose.slice(start, end).trim()) continue;
+        const { line } = locate(starts, start);
+        const allowed = allowedBy(ruleSet, rule.id, proseLines[line - 1] ?? "");
+        if (allowed) {
+          silenced.push({ pattern: allowed.entry.pattern, ruleId: rule.id, line });
+          continue;
+        }
+        add(rule, start, end);
+      }
+      continue;
+    }
+
     /**
      * How much prose one reply asks the reader to get through.
      *

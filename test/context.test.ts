@@ -6,10 +6,11 @@ import { decide, formatReason, scopedDocsFiles } from "../src/adapters/hook.ts";
 import { codex } from "../src/agents/codex.ts";
 import { claudeCode } from "../src/agents/claude-code.ts";
 import { lintText } from "../src/lint.ts";
-import { compile, loadDefault } from "../src/rules.ts";
+import { compile } from "../src/rules.ts";
+import { fixtureRules } from "./fixture-rules.ts";
 
 const dirs: string[] = [];
-const rules = compile({ ...loadDefault(), failOn: "error" });
+const rules = compile({ ...fixtureRules(), failOn: "error" });
 function edit(before: string, oldString: string, newString: string) {
   const dir = mkdtempSync(resolve(tmpdir(), "pe-context-"));
   dirs.push(dir);

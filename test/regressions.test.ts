@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { parse as parseYaml } from "yaml";
 import { decide, type Channel, type RawPayload } from "../src/adapters/hook.ts";
 import { byId, DEFAULT_AGENT } from "../src/agents/registry.ts";
-import { compile, loadDefault } from "../src/rules.ts";
+import { compile } from "../src/rules.ts";
+import { fixtureRules } from "./fixture-rules.ts";
 
 interface RegressionCase {
   name: string;
@@ -25,7 +26,7 @@ const cases: RegressionCase[] = parseYaml(
   readFileSync(resolve(HERE, "corpus", "regressions.yml"), "utf8"),
 ).cases;
 
-const ruleSet = compile(loadDefault());
+const ruleSet = compile(fixtureRules());
 let tmp: string;
 
 beforeAll(() => {

@@ -5,7 +5,7 @@ import { ISSUE_TOOLS, ISSUE_TOOL_PATTERN } from "../src/agents/issue.ts";
 import { byId } from "../src/agents/registry.ts";
 import { compile, loadDefault } from "../src/rules.ts";
 
-const BAD = "We leverage this.";
+const BAD = "The cache failed — retry.";
 const GOOD = "The cache expires hourly.";
 const strict = compile({ ...loadDefault(), failOn: "error" });
 const text = (value: string) => ({ type: "text", text: value });
