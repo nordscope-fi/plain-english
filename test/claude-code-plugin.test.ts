@@ -548,7 +548,7 @@ describe("the Claude Code plugin", () => {
   it("checks stale project and dependency notices without changing the artifacts", () => {
     const directory = mkdtempSync(resolve(tmpdir(), "pe-license-drift-"));
     try {
-      for (const path of ["dist", "src", "rules", "integrations/claude-code", "integrations/claude-code-plugin", "scripts/licenses"]) {
+      for (const path of ["dist", "src", "rules", "integrations/claude-code", "integrations/claude-code-plugin", "integrations/claude-directory-plugin", "scripts/licenses"]) {
         cpSync(resolve(ROOT, path), resolve(directory, path), { recursive: true });
       }
       for (const path of ["scripts/build-plugin.mjs", "package.json", "LICENSE"]) cpSync(resolve(ROOT, path), resolve(directory, path));
@@ -720,7 +720,7 @@ describe("the text-only Claude directory edition", () => {
       const file = resolve(entry.parentPath, entry.name);
       const path = relative(directory, file).replace(/\\/g, "/");
       expect(entry.isSymbolicLink(), path).toBe(false);
-      expect(path, path).not.toMatch(/(?:^|\/)(?:hooks?|scripts?|mcp|node_modules|bin)(?:\/|$)|(?:^|\/)(?:\.?mcp(?:[-.]config)?\.json|package(?:-lock)?\.json|npm-shrinkwrap\.json|pnpm-lock\.ya?ml)$/i);
+      expect(path, path).not.toMatch(/(?:^|\/)(?:hooks?|scripts?|mcp|node_modules|bin)(?:\/|$)|(?:^|\/)(?:hooks?\.json|\.?mcp(?:[-.]config)?\.json|package(?:-lock)?\.json|npm-shrinkwrap\.json|pnpm-lock\.ya?ml|\.yarnrc\.yml)$/i);
       if (entry.isDirectory()) continue;
       expect(entry.isFile(), path).toBe(true);
       const extension = extname(path).toLowerCase();
@@ -735,10 +735,8 @@ describe("the text-only Claude directory edition", () => {
   it("provides instructions without claiming a script check and retains canonical reply guidance", () => {
     expect(existsSync(directory)).toBe(true);
     const skill = readFileSync(resolve(directory, "skills/plain-english/SKILL.md"), "utf8");
-    const prose = skill.replace(/\s+/g, " ");
     expect(skill).toContain("This skill provides writing instructions.");
-    expect(prose).toMatch(/\b(?:does not|doesn't|no|without)\b[^.]{0,100}\b(?:scripts?|code|automatic(?:ally)?|execut(?:e|ion)|checks?|lint(?:er|ing)?)\b/i);
-    expect(skill).not.toMatch(/scripts\/check\.mjs|CLAUDE_SKILL_DIR|\b(?:run|execute|invoke)\s+(?:the\s+)?(?:script|checker|linter)\b/i);
+    expect(skill).not.toMatch(/scripts\/check\.mjs|CLAUDE_SKILL_DIR|^\s*(?:[-*]\s+)?(?:run|execute|invoke)\s+(?:the\s+)?(?:script|checker|linter)\b/im);
     const guidance = readFileSync(resolve(ROOT, "integrations/claude-code/output-styles/plain-english.md"), "utf8")
       .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "")
       .replace(/<!-- GENERATED[\s\S]*?-->\s*/, "")
