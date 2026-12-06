@@ -12,8 +12,9 @@ pages and architecture decision records. Not to chat, which has its own rules,
 and not to a commit message or an issue body, which are shorter than anything
 here would make sense of.
 
-This is about the shape of a document. What not to write in one is already
-checked: run `npx plain-english lint <file>` and fix what it reports.
+The plain-english hooks check writes automatically in Claude Code. Follow
+their findings and retry the write. Do not report the check unless it changes
+the outcome.
 
 ## Say what the document is for before you explain anything
 

@@ -22105,7 +22105,7 @@ var require_lib = __commonJS({
 
 // dist/cli.js
 import { readFileSync as readFileSync11, existsSync as existsSync14, mkdirSync as mkdirSync4, writeFileSync as writeFileSync6 } from "node:fs";
-import { delimiter, extname as extname2, relative as relative5, resolve as resolve16, dirname as dirname4, isAbsolute as isAbsolute4 } from "node:path";
+import { basename as basename4, delimiter, extname as extname2, relative as relative5, resolve as resolve16, dirname as dirname4, isAbsolute as isAbsolute4 } from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 
 // dist/node-io.js
@@ -31496,7 +31496,7 @@ function parse2(text4) {
 function codeBlockSpans(tree) {
   const spans = [];
   walk(tree, (node3) => {
-    if (node3.type !== "code")
+    if (node3.type !== "code" && node3.type !== "inlineCode")
       return;
     const s = node3.position?.start?.offset;
     const e = node3.position?.end?.offset;
@@ -33234,10 +33234,10 @@ var VFile = class {
    * @returns {undefined}
    *   Nothing.
    */
-  set basename(basename4) {
-    assertNonEmpty(basename4, "basename");
-    assertPart(basename4, "basename");
-    this.path = default2.join(this.dirname || "", basename4);
+  set basename(basename5) {
+    assertNonEmpty(basename5, "basename");
+    assertPart(basename5, "basename");
+    this.path = default2.join(this.dirname || "", basename5);
   }
   /**
    * Get the parent path (example: `'~'`).
@@ -33612,7 +33612,18 @@ function parse3(text4) {
 }
 function parseSentences(text4) {
   try {
-    const mdast = parseMarkdown(text4);
+    const mdast = structuredClone(parseMarkdown(text4));
+    walk(mdast, (node3) => {
+      if (node3.type !== "text")
+        return;
+      const start = node3.position?.start?.offset;
+      const end = node3.position?.end?.offset;
+      if (start == null || end == null)
+        return;
+      const raw = text4.slice(start, end);
+      if (raw.replace(/(\r?\n)[ \t]+/g, "$1") === node3.value)
+        node3.value = raw;
+    });
     return toNlcst(mdast, new VFile(text4), ParseEnglish, {
       ignore: ["blockquote"]
     });
@@ -33648,6 +33659,13 @@ function jargonTerms(text4) {
   const tree = parse3(text4);
   if (!tree)
     return [];
+  const headings = [];
+  walk(parseMarkdown(text4), (node3) => {
+    const start = node3.position?.start?.offset;
+    const end = node3.position?.end?.offset;
+    if (node3.type === "heading" && start != null && end != null)
+      headings.push({ start, end });
+  });
   const out = [];
   let index2 = -1;
   walk(tree, (sentence) => {
@@ -33663,6 +33681,8 @@ function jargonTerms(text4) {
       const start = word2.position?.start?.offset;
       const end = word2.position?.end?.offset;
       if (start == null || end == null)
+        return;
+      if (headings.some((heading) => start >= heading.start && end <= heading.end))
         return;
       out.push({ text: value2, start, end, sentence: index2 });
     });
@@ -34154,7 +34174,7 @@ function asStringArray(v, where) {
     return x;
   });
 }
-var ALLOW_FIELDS = /* @__PURE__ */ new Set(["pattern", "rules", "semantic"]);
+var ALLOW_FIELDS = /* @__PURE__ */ new Set(["pattern", "rules", "semantic", "reason"]);
 function readProvenance(v, where) {
   if (v === void 0)
     return void 0;
@@ -34208,6 +34228,11 @@ function readAllow(v) {
       throw new RuleError(`allow[${i}].pattern must be a string`);
     }
     const out = { pattern: e["pattern"] };
+    if (e["reason"] !== void 0) {
+      if (typeof e["reason"] !== "string")
+        throw new RuleError(`allow[${i}].reason must be a string`);
+      out.reason = e["reason"];
+    }
     if (e["rules"] !== void 0) {
       out.rules = asStringArray(e["rules"], `allow[${i}].rules`);
     }
@@ -34276,6 +34301,7 @@ function readReadability(v) {
     "unglossed-term",
     "long-sentence",
     "unexplained-suppression",
+    "bold-led-list",
     "reply-length",
     "reader-load",
     "unreadable-ask",
@@ -35055,22 +35081,23 @@ function mergeChat(base, overlay) {
     limits: [...limits.values()]
   };
 }
-function loadConfig(path3, io = nodeIo) {
+function loadConfig(path3, io = nodeIo, fallback = "never") {
   const text4 = io.read(path3);
   if (text4 === void 0)
     throw new RuleError(`${path3}: no such file`);
   const raw = parseSet(text4, path3);
   const overlay = toRuleSet(raw);
   const ext = raw.extends;
-  let ruleset;
+  let base;
   if (ext === void 0 || ext === "default")
-    ruleset = merge(loadDefault(io), overlay);
+    base = { ...loadDefault(io), failOn: fallback };
   else {
     if (typeof ext !== "string")
       throw new RuleError(`${path3}: extends must be a string`);
     const basePath = io.path.isAbsolute(ext) ? ext : io.path.resolve(io.path.dirname(path3), ext);
-    ruleset = merge(loadConfig(basePath, io), overlay);
+    base = loadConfig(basePath, io, fallback);
   }
+  const ruleset = merge(base, { ...overlay, failOn: raw.failOn === void 0 ? base.failOn : overlay.failOn });
   if (ruleset.profile) {
     const profile = readWritingProfile(io.path.resolve(io.path.dirname(path3), ruleset.profile.file), io);
     if (profile) {
@@ -35084,20 +35111,20 @@ function loadConfig(path3, io = nodeIo) {
   }
   return ruleset;
 }
-function resolveRuleSet(from, io = nodeIo) {
+function resolveRuleSet(from, io = nodeIo, fallback = "never") {
   let dir = io.path.resolve(io.cwd, from);
   for (; ; ) {
     for (const name of [".plain-english.yml", ".plain-english.yaml"]) {
       const candidate = io.path.resolve(dir, name);
       if (io.read(candidate) !== void 0)
-        return compile(loadConfig(candidate, io));
+        return compile(loadConfig(candidate, io, fallback));
     }
     const parent = io.path.dirname(dir);
     if (parent === dir)
       break;
     dir = parent;
   }
-  return compile(loadDefault(io));
+  return compile({ ...loadDefault(io), failOn: fallback });
 }
 function compile(ruleset) {
   ruleset.families ??= [];
@@ -35444,8 +35471,8 @@ function unexplainedSuppressions(text4, directiveView, ruleSet, sourceLines, sil
   return findings;
 }
 function isGlossed(text4, start, end) {
-  const before = text4.slice(Math.max(0, start - 60), start);
-  const after = text4.slice(end, end + 40);
+  const before = text4.slice(Math.max(0, start - 60), start).replace(/[*_]+$/, "");
+  const after = text4.slice(end, end + 40).replace(/^[*_]+/, "");
   return /\b(called|named|known as|termed|dubbed|abbreviated|short for|stands for|an acronym for)\s+[("'`]?$/i.test(before) || /^[)"'`]?\s*(stands for|means|is short for)\b/i.test(after) || /^[)"'`]?\s*,\s*(which|meaning)\b/i.test(after) || /^\s*\(/.test(after) || // The other order, "a signed record of where the code came from (SLSA)",
   // which is what "explain a thing before naming it" produces. The lowercase
   // letter is what says prose ran into the bracket, so a parenthetical that
@@ -35505,13 +35532,31 @@ function readabilityFindings(text4, ruleSet, starts, sourceLines, suppressed, si
     out.push(finding);
   };
   for (const rule of active) {
+    if (rule.kind === "bold-led-list") {
+      const prose = maskNonProse(text4, { maskComments: true });
+      const proseLines = prose.split("\n");
+      for (const match of text4.matchAll(/^[ \t]*(?:[-+*]|\d+[.)])[ \t]+\*\*[^*\n]+?(?:[.:]\*\*|\*\*[.:])[ \t]+(?=\S)/gm)) {
+        const start = match.index + match[0].indexOf("**");
+        const end = match.index + match[0].trimEnd().length;
+        if (!prose.slice(start, end).trim())
+          continue;
+        const { line } = locate(starts, start);
+        const allowed = allowedBy(ruleSet, rule.id, proseLines[line - 1] ?? "");
+        if (allowed) {
+          silenced.push({ pattern: allowed.entry.pattern, ruleId: rule.id, line });
+          continue;
+        }
+        add(rule, start, end);
+      }
+      continue;
+    }
     if (rule.kind === "reply-length") {
       const max = rule.maxWords ?? 250;
       let words = 0;
       for (const sentence of sentences(text4))
         words += sentence.words;
       if (words > max) {
-        add(rule, 0, Math.min(text4.length, firstLineEnd(text4)), `${words} words of prose, over ${max}.` + (rule.message ? ` ${rule.message}` : ""));
+        add(rule, 0, Math.min(text4.length, firstLineEnd(text4)), `${words} words of prose, over ${max}. Cut at least ${words - max} words.` + (rule.message ? ` ${rule.message}` : ""));
       }
       continue;
     }
@@ -35621,6 +35666,362 @@ function readabilityFindings(text4, ruleSet, starts, sourceLines, suppressed, si
     }
   }
   return out;
+}
+
+// dist/chat/budget.js
+var DOCS_JUDGE_CALL_MS = 15e3;
+var CHAT_JUDGE_CALL_MS = 25e3;
+var CHAT_JUDGE_PIPELINE_MS = 45e3;
+var CHAT_HOOK_TIMEOUT_MS = 6e4;
+var CHAT_HOOK_TIMEOUT_SECONDS = CHAT_HOOK_TIMEOUT_MS / 1e3;
+function nextJudgeTimeout(deadline, now = Date.now()) {
+  return Math.max(0, Math.min(CHAT_JUDGE_CALL_MS, deadline - now));
+}
+
+// dist/adapters/judge-measurement.js
+var TOKEN_FIELDS = ["input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"];
+var MODEL_FIELDS = ["inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens", "webSearchRequests", "costUSD", "contextWindow", "maxOutputTokens"];
+function record(value2) {
+  return typeof value2 === "object" && value2 !== null && !Array.isArray(value2) ? value2 : void 0;
+}
+function nonnegative(value2) {
+  return typeof value2 === "number" && Number.isFinite(value2) && value2 >= 0 ? value2 : null;
+}
+function measuredFields(value2, fields) {
+  const object = record(value2);
+  if (!object)
+    return null;
+  const measured = Object.fromEntries(fields.flatMap((field2) => {
+    const number = nonnegative(object[field2]);
+    return number === null || field2 !== "costUSD" && !Number.isSafeInteger(number) ? [] : [[field2, number]];
+  }));
+  return Object.keys(measured).length ? measured : null;
+}
+function nativeJudgeResult(stdout) {
+  try {
+    const result = record(JSON.parse(stdout.trim()));
+    return result?.["type"] === "result" ? result : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function judgeMeasurement(stdout, provider, outcome, structuredOutput) {
+  const result = structuredOutput ? nativeJudgeResult(stdout) : void 0;
+  const reportedCostUsd = nonnegative(result?.["total_cost_usd"]);
+  const modelUsage = Object.fromEntries(Object.entries(record(result?.["modelUsage"]) ?? {}).flatMap(([model, value2]) => {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,119}$/.test(model))
+      return [];
+    const measured = measuredFields(value2, MODEL_FIELDS);
+    return measured ? [[model, measured]] : [];
+  }));
+  return {
+    provider: result ? "claude" : provider,
+    outcome: result?.["is_error"] === true ? "failed" : outcome,
+    reportedCostUsd,
+    invoiceCostUsd: null,
+    costBasis: reportedCostUsd === null ? "unknown" : "provider-reported-api-estimate",
+    usage: measuredFields(result?.["usage"], TOKEN_FIELDS),
+    modelUsage: Object.keys(modelUsage).length ? modelUsage : null
+  };
+}
+
+// dist/adapters/judge-receipts.js
+import { randomUUID } from "node:crypto";
+import { appendFileSync, closeSync, constants, openSync } from "node:fs";
+import { isAbsolute } from "node:path";
+var activeCapture;
+function receiptAppender(env) {
+  const path3 = env["PLAIN_ENGLISH_JUDGE_RECEIPTS"];
+  if (!path3)
+    return void 0;
+  return (receipt) => {
+    let fd;
+    try {
+      if (!isAbsolute(path3))
+        throw new Error("absolute receipt destination required");
+      fd = openSync(path3, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0), 384);
+      appendFileSync(fd, JSON.stringify({ schemaVersion: 1, ...receipt }) + "\n");
+      return true;
+    } catch {
+      if (activeCapture?.path === path3)
+        activeCapture.captureHealthy = false;
+      process.stderr.write("plain-english: model usage capture unavailable.\n");
+      return false;
+    } finally {
+      if (fd !== void 0) {
+        try {
+          closeSync(fd);
+        } catch {
+        }
+      }
+    }
+  };
+}
+function initializeJudgeReceipts(env = process.env) {
+  const append = receiptAppender(env);
+  const path3 = env["PLAIN_ENGLISH_JUDGE_RECEIPTS"];
+  if (!append || !path3)
+    return () => {
+    };
+  const state = { path: path3, captureId: randomUUID(), issuedCalls: 0, completedCalls: 0, captureHealthy: true };
+  activeCapture = state;
+  append({ phase: "capture-enabled", captureVersion: 1, captureId: state.captureId });
+  return () => {
+    append({
+      phase: "capture-finished",
+      captureId: state.captureId,
+      issuedCalls: state.issuedCalls,
+      completedCalls: state.completedCalls,
+      captureHealthy: state.captureHealthy
+    });
+    if (activeCapture === state)
+      activeCapture = void 0;
+  };
+}
+function startJudgeReceipt(env, provider) {
+  const append = receiptAppender(env);
+  if (!append)
+    return () => {
+    };
+  const state = activeCapture?.path === env["PLAIN_ENGLISH_JUDGE_RECEIPTS"] ? activeCapture : void 0;
+  if (state)
+    state.issuedCalls++;
+  const callId = randomUUID();
+  append({ phase: "started", callId, provider, ...state ? { captureId: state.captureId } : {} });
+  return (measurement) => {
+    if (state)
+      state.completedCalls++;
+    append({ phase: "finished", callId, ...state ? { captureId: state.captureId } : {}, ...measurement });
+  };
+}
+
+// dist/adapters/judge-spawn.js
+import { spawnSync } from "node:child_process";
+function spawnJudge(filled, opts, env) {
+  const provider = opts.command === "claude" ? "claude" : opts.command === "vibe" ? "vibe" : "unknown";
+  const formatIndex = opts.args.indexOf("--output-format");
+  const structuredOutput = formatIndex !== -1 && opts.args[formatIndex + 1] === "json";
+  const finishReceipt = startJudgeReceipt(env, provider);
+  const measured = (stdout, outcome) => {
+    const measurement = judgeMeasurement(stdout, provider, outcome, structuredOutput);
+    finishReceipt(measurement);
+    try {
+      opts.onMeasurement?.(measurement);
+    } catch {
+    }
+  };
+  let out;
+  try {
+    out = spawnSync(opts.command, [...opts.args, filled], {
+      encoding: "utf8",
+      timeout: opts.timeoutMs ?? JUDGE_TIMEOUT_MS,
+      cwd: opts.cwd,
+      env: {
+        ...env,
+        [JUDGE_MARKER]: "1",
+        ...opts.command === "vibe" ? {
+          PLAIN_ENGLISH_VIBE_JUDGE: "0",
+          VIBE_INCLUDE_PROJECT_CONTEXT: "false",
+          VIBE_INCLUDE_PROMPT_DETAIL: "false",
+          VIBE_SYSTEM_PROMPT_ID: "minimal",
+          VIBE_MCP_SERVERS: "[]"
+        } : {}
+      },
+      // A judge that inherits stdin can block on it forever.
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 4 * 1024 * 1024
+    });
+  } catch {
+    measured("", "unavailable");
+    opts.onUnavailable?.("could not start");
+    return void 0;
+  }
+  if (out.error || out.status !== 0) {
+    measured(out.stdout ?? "", out.error && "code" in out.error && out.error.code === "ETIMEDOUT" ? "timed_out" : out.error ? "unavailable" : "failed");
+    opts.onUnavailable?.(out.error && "code" in out.error && out.error.code === "ETIMEDOUT" ? "timed out" : out.error ? "could not start" : "failed");
+    return void 0;
+  }
+  measured(out.stdout ?? "", "complete");
+  const verdict = parseVerdict(out.stdout ?? "");
+  if (!verdict)
+    opts.onUnavailable?.("returned no usable answer");
+  return verdict;
+}
+
+// dist/adapters/judge.js
+var JUDGE_MARKER = "PLAIN_ENGLISH_CHAT_JUDGE";
+var JUDGE_TIMEOUT_MS = CHAT_JUDGE_CALL_MS;
+var CLAUDE_JUDGE_ARGS = [
+  "-p",
+  "--tools",
+  "",
+  "--disallowed-tools",
+  "*",
+  "--strict-mcp-config",
+  "--safe-mode",
+  "--disable-slash-commands",
+  "--no-session-persistence",
+  "--output-format",
+  "json"
+];
+var VIBE_JUDGE_ARGS = [
+  "--output",
+  "text",
+  "--max-turns",
+  "1",
+  "--disabled-tools",
+  "*",
+  "--max-price",
+  "0.05",
+  "-p"
+];
+function isJudge(environment = nodeIo.env) {
+  return environment[JUDGE_MARKER] === "1";
+}
+function isJudgePrompt(text4) {
+  return text4.startsWith(`${JUDGE_MARKER}
+`) || text4.startsWith("# GENERATED by `plain-english render` from rules/default.yml. Do not edit.\n\n") && (text4.includes("\n\nA reply is about to be sent.") || text4.includes("\n\nYou are a plain-English gate ")) && text4.includes("\nHook input (") && text4.includes("Respond with ONLY JSON");
+}
+function lastAsked(payload, reader, io) {
+  for (const key of ["prompt", "user_message", "userMessage", "last_user_message"]) {
+    const v = payload[key];
+    if (typeof v === "string" && v.trim())
+      return v;
+  }
+  try {
+    return reader?.lastAsk?.(payload, io);
+  } catch {
+    return void 0;
+  }
+}
+function judgeInput(reply, ask, findings) {
+  return [
+    "What the reader last said:",
+    (ask ?? "(not available)").slice(0, 4e3),
+    "",
+    "What the linter measured:",
+    ...findings.map((f) => `- ${f.ruleId}: ${f.message ?? ""}`.trimEnd()),
+    "",
+    "The reply:",
+    reply.text.slice(0, 2e4)
+  ].join("\n");
+}
+var DOCS_MAX_JUDGE_BYTES = 256 * 1024;
+function overDocsJudgeLimit(payload) {
+  return payload.length > DOCS_MAX_JUDGE_BYTES;
+}
+function parseVerdict(stdout) {
+  const native = nativeJudgeResult(stdout);
+  if (native) {
+    return native["is_error"] === true || typeof native["result"] !== "string" ? void 0 : parseVerdict(native["result"]);
+  }
+  const text4 = stdout.trim();
+  if (!text4)
+    return void 0;
+  const start = text4.indexOf("{");
+  const end = text4.lastIndexOf("}");
+  if (start === -1 || end <= start)
+    return void 0;
+  let body;
+  try {
+    body = JSON.parse(text4.slice(start, end + 1));
+  } catch {
+    return void 0;
+  }
+  if (typeof body !== "object" || body === null)
+    return void 0;
+  const ok3 = body["ok"];
+  if (typeof ok3 !== "boolean")
+    return void 0;
+  if (ok3)
+    return { ok: true };
+  const rawFindings = body["findings"];
+  if (Array.isArray(rawFindings) && rawFindings.length && rawFindings.every((item) => item && typeof item === "object" && typeof item.quote === "string" && item.quote.trim() && typeof item.reason === "string" && item.reason.trim())) {
+    const findings = rawFindings.map((item) => ({ quote: item.quote, reason: item.reason.trim() }));
+    return { ok: false, reason: findings.map((item) => JSON.stringify(item.quote) + " " + item.reason).join("\n"), findings };
+  }
+  const reason = body["reason"];
+  if (typeof reason !== "string" || !reason.trim())
+    return void 0;
+  return { ok: false, reason: reason.trim() };
+}
+function usableReason(reason, ruleSet) {
+  return lintText(reason, ruleSet, { allowInlineSuppression: false }).errorCount === 0;
+}
+var ModelRequest = class extends Error {
+  request;
+  constructor(request) {
+    super("model answer needed");
+    this.request = request;
+  }
+};
+function answerKey(filled) {
+  return sha256(filled);
+}
+function hostRoute(payload, environment = nodeIo.env) {
+  if (environment["PLAIN_ENGLISH_MODEL_ROUTE"] !== "host")
+    return void 0;
+  const raw = payload["plainEnglishModel"];
+  const record4 = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
+  const answers = Array.isArray(record4["answers"]) ? record4["answers"].flatMap((item) => {
+    if (typeof item !== "object" || item === null)
+      return [];
+    const answer = item;
+    if (typeof answer["key"] !== "string")
+      return [];
+    const usage = typeof answer["usage"] === "object" && answer["usage"] !== null ? answer["usage"] : void 0;
+    return [{
+      key: answer["key"],
+      ...typeof answer["text"] === "string" ? { text: answer["text"] } : {},
+      ...answer["unavailable"] === "timed out" ? { unavailable: "timed out" } : {},
+      ...usage ? { usage } : {}
+    }];
+  }) : [];
+  const deadline = typeof record4["deadline"] === "number" && Number.isFinite(record4["deadline"]) ? record4["deadline"] : void 0;
+  return { answers, ...deadline !== void 0 ? { deadline } : {} };
+}
+function answerFromMod(filled, opts, answered) {
+  const key = answerKey(filled);
+  const index2 = answered.answers.findIndex((answer2) => answer2.key === key);
+  if (index2 === -1)
+    throw new ModelRequest({ key, prompt: filled, timeoutMs: opts.timeoutMs ?? JUDGE_TIMEOUT_MS });
+  const answer = answered.answers[index2];
+  if (index2 === answered.answers.length - 1) {
+    const measurement = {
+      provider: "claude",
+      outcome: answer.text !== void 0 ? "complete" : answer.unavailable === "timed out" ? "timed_out" : "failed",
+      reportedCostUsd: null,
+      invoiceCostUsd: null,
+      costBasis: "unknown",
+      usage: answer.usage ?? null,
+      modelUsage: null
+    };
+    startJudgeReceipt(opts.env ?? nodeIo.env, "claude")(measurement);
+    try {
+      opts.onMeasurement?.(measurement);
+    } catch {
+    }
+  }
+  if (answer.text === void 0) {
+    opts.onUnavailable?.(answer.unavailable ?? "failed");
+    return void 0;
+  }
+  const verdict = parseVerdict(answer.text);
+  if (!verdict)
+    opts.onUnavailable?.("returned no usable answer");
+  return verdict;
+}
+function runJudge(input, opts) {
+  const environment = opts.env ?? nodeIo.env;
+  if (isJudge(environment))
+    return void 0;
+  if (!opts.prompt.includes("$ARGUMENTS"))
+    return void 0;
+  const filled = opts.prompt.replace("$ARGUMENTS", input);
+  if (opts.answered)
+    return answerFromMod(filled, opts, opts.answered);
+  return spawnJudge(`${JUDGE_MARKER}
+${filled}`, opts, environment);
 }
 
 // dist/chat/reader.js
@@ -35835,7 +36236,18 @@ var claudeCodeChat = {
     const now = Date.now();
     const out = [];
     for (const path3 of transcripts(options.sinceDays, now)) {
+      let firstUser = true;
+      let judge = false;
       readJsonl(path3, (record4, line) => {
+        if (firstUser) {
+          const prompt = typedUserText(record4);
+          if (prompt) {
+            firstUser = false;
+            judge = isJudgePrompt(prompt);
+          }
+        }
+        if (judge)
+          return;
         const texts = assistantText(record4);
         if (!texts.length)
           return;
@@ -36818,7 +37230,7 @@ var LIMIT = 256 * 1024;
 var BLOCKS = /* @__PURE__ */ new Set(["p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "td", "th", "br", "hr"]);
 var OMIT = /* @__PURE__ */ new Set(["pre", "code", "script", "style", "blockquote", "ac:plain-text-body", "ac:parameter"]);
 var VOID = /* @__PURE__ */ new Set(["br", "hr", "img", "input", "meta", "link", "area", "base", "col", "embed", "source", "track", "wbr"]);
-function record(value2) {
+function record2(value2) {
   return value2 !== null && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
 }
 var ENTITIES = {
@@ -36946,12 +37358,12 @@ function issueText(value2) {
     if (!value3 || typeof value3 !== "object" || seen.has(value3))
       return "";
     seen.add(value3);
-    const node3 = record(value3);
+    const node3 = record2(value3);
     const type = node3["type"];
     if (type === "codeBlock" || type === "blockquote")
       return "\n";
     if (type === "text") {
-      if (Array.isArray(node3["marks"]) && node3["marks"].some((mark) => record(mark)["type"] === "code"))
+      if (Array.isArray(node3["marks"]) && node3["marks"].some((mark) => record2(mark)["type"] === "code"))
         return " ";
       return typeof node3["text"] === "string" ? node3["text"].slice(0, LIMIT) : "";
     }
@@ -36995,16 +37407,6 @@ function contentText(value2, format) {
 import { existsSync as existsSync8, readFileSync as readFileSync4 } from "node:fs";
 import { homedir as homedir8 } from "node:os";
 import { resolve as resolve8 } from "node:path";
-
-// dist/chat/budget.js
-var DOCS_JUDGE_CALL_MS = 15e3;
-var CHAT_JUDGE_CALL_MS = 25e3;
-var CHAT_JUDGE_PIPELINE_MS = 45e3;
-var CHAT_HOOK_TIMEOUT_MS = 6e4;
-var CHAT_HOOK_TIMEOUT_SECONDS = CHAT_HOOK_TIMEOUT_MS / 1e3;
-function nextJudgeTimeout(deadline, now = Date.now()) {
-  return Math.max(0, Math.min(CHAT_JUDGE_CALL_MS, deadline - now));
-}
 
 // dist/agents/fields.js
 function pick2(input, ...keys) {
@@ -37275,7 +37677,10 @@ for (const root of roots) {
 }
 
 const globalRun = await run("plain-english", args, envRoot || process.cwd());
-if (!globalRun.error) process.exit(globalRun.status ?? 0);
+if (!globalRun.error) {
+  process.stderr.write("plain-english hook used the global plain-english command. Install plain-english in the project to use a local version.\\n");
+  process.exit(globalRun.status ?? 0);
+}
 process.stderr.write(
   "plain-english hook could not find the repository package, a local dependency, or a global install.\\n" +
   "Run npm install in the repository or npm install -g plain-english.\\n",
@@ -37918,7 +38323,8 @@ function structureListForPrompt(ruleset) {
   return ruleset.structures.map((s) => `${s.name} (${s.description.replace(/\s+/g, " ").trim()})`).join("; ");
 }
 var JSON_CONTRACT = 'Respond with ONLY JSON, nothing else: {"ok": true} if it passes, or {"ok": false, "reason": "<quote the offending substring verbatim, then give a one-line plain rewrite>"} if it does not.';
-var CALIBRATION = 'CALIBRATION. Most text you see is fine. A pass is the normal answer, and returning one is a correct, complete job. Do not go looking for something to flag.\n\nSELF-CONSISTENCY. If your reasoning arrives at the conclusion that the text is acceptable, you MUST return {"ok": true}. Never return a failure whose reason says the content passes, says no violation was found, or hedges about whether a rule applies. A failure means you located a specific, quotable problem and are certain about it.\n\nONE FLAG. Report the single clearest problem. Do not accumulate borderline observations, and do not flag a phrase you would accept if you saw it in a well-edited document.\n\nNO SECOND-GUESSING A REWRITE. If the text reads as a plain, direct statement of fact, it passes, even if you can imagine a different phrasing.';
+var FINDINGS_CONTRACT = 'Respond with ONLY JSON, nothing else: {"ok": true} if it passes, or {"ok": false, "findings": [{"quote": "<exact offending substring>", "reason": "<one-line plain rewrite>"}]} if it does not. Include every certain finding in the findings array.';
+var CALIBRATION = 'CALIBRATION. Most text you see is fine. A pass is the normal answer, and returning one is a correct, complete job. Do not go looking for something to flag.\n\nSELF-CONSISTENCY. If your reasoning arrives at the conclusion that the text is acceptable, you MUST return {"ok": true}. Never return a failure whose reason says the content passes, says no violation was found, or hedges about whether a rule applies. A failure means you located a specific, quotable problem and are certain about it.\n\nReport every certain problem, once per passage. Do not accumulate borderline observations, and do not flag a phrase you would accept if you saw it in a well-edited document.\n\nNO SECOND-GUESSING A REWRITE. If the text reads as a plain, direct statement of fact, it passes, even if you can imagine a different phrasing.';
 var PRECISION = "Before writing your reason, quote the exact substring from the text that triggered it. If you cannot find that substring verbatim in the text, do not flag it. The deterministic linter has already checked every banned term and blocked the write if it found one, so a term reaching you has already passed that check: judge SENTENCE SHAPES, and flag a listed term only when it is genuinely being used as the tell rather than as ordinary domain vocabulary. Do NOT flag: exact technical identifiers that must stay verbatim, text inside code blocks or inline code, quoted third-party text in blockquotes, URLs, normal concise writing, or stylistic choices outside this list. Be precise, not paranoid.";
 var LITERAL_TERM = /^[A-Za-z0-9][A-Za-z0-9 ._'-]*$/;
 function vocabularyTerms(pattern) {
@@ -37997,7 +38403,7 @@ function renderPrompts(ruleset, inputFormat = "tool") {
     "",
     PRECISION,
     "",
-    JSON_CONTRACT
+    FINDINGS_CONTRACT
   ].join("\n");
   const readable = ruleset.chat.readable ? [
     TXT_BANNER,
@@ -38068,7 +38474,7 @@ function renderPrompts(ruleset, inputFormat = "tool") {
     "",
     PRECISION,
     "",
-    JSON_CONTRACT
+    FINDINGS_CONTRACT
   ].join("\n");
   const issue = [
     TXT_BANNER,
@@ -38109,7 +38515,7 @@ function renderPrompts(ruleset, inputFormat = "tool") {
     "",
     PRECISION,
     "",
-    JSON_CONTRACT
+    FINDINGS_CONTRACT
   ].join("\n");
   const chat = [
     TXT_BANNER,
@@ -38368,7 +38774,7 @@ function renderDocsSkill(ruleset) {
       out.push(...wrap(`- ${note}`, "  "));
     out.push("");
   }
-  out.push(...wrap("This is about the shape of a document. What not to write in one is already checked: run `npx plain-english lint <file>` and fix what it reports."), "");
+  out.push(...wrap("The plain-english hooks check writes automatically in Claude Code. Follow their findings and retry the write. Do not report the check unless it changes the outcome."), "");
   for (const g of docs.guidance) {
     out.push(`## ${g.name ?? g.id}`, "");
     if (g.description)
@@ -39274,7 +39680,7 @@ function decideSingle(event, channel, opts = {}) {
   } else {
     texts = extractFromIssue(event.input);
   }
-  const ruleSet = opts.ruleSet ?? resolveRuleSet(projectDir, io);
+  const ruleSet = opts.ruleSet ?? resolveRuleSet(projectDir, io, channel === "docs" ? "error" : "never");
   if (files3.length) {
     files3 = filterScopedFiles(files3, projectDir, ruleSet, io);
   }
@@ -39340,25 +39746,23 @@ function orderForChat(findings) {
 }
 function formatReason(errors, channel, label, failOn = "error") {
   const ordered = channel === "chat" ? orderForChat(errors) : errors;
-  const shown = ordered.slice(0, 5);
-  const lines = shown.map((f) => {
+  const lines = ordered.map((f) => {
     const hint = f.message ? ` ${f.message}` : "";
     return `  line ${f.line}: ${JSON.stringify(f.match)} (${f.ruleId})${hint}`;
   });
-  const more = ordered.length > shown.length ? `
-  ...and ${ordered.length - shown.length} more` : "";
   const remedies = channel === "docs" ? [
-    "  1. <!-- plain-english-disable-next-line " + (shown[0]?.ruleId ?? "rule-id") + ": replace this with your reason -->",
+    "  1. <!-- plain-english-disable-next-line " + (ordered[0]?.ruleId ?? "rule-id") + ": replace this with your reason -->",
     "  2. add the path to `exclude` in .plain-english.yml"
   ] : [];
   remedies.push(`  ${remedies.length + 1}. set the reported rules to \`severity: ${failOn === "warn" ? "off" : "warn"}\` in .plain-english.yml`);
   return [
+    `plain-english ${channel} check:`,
     `${label ?? CHANNEL_LABEL[channel]} contains writing that reads as machine-generated:`,
     "",
-    lines.join("\n") + more,
+    lines.join("\n"),
     "",
     "Rewrite the quoted text in plain, direct language.",
-    "Full ruleset: docs/writing-style.md",
+    "Full ruleset: https://github.com/nordscope-fi/plain-english/blob/main/docs/writing-style.md",
     "",
     "Narrower ways to allow this, in order of preference:",
     ...remedies,
@@ -39430,7 +39834,9 @@ function decideChat(reply, opts) {
       return { allow: true, decision: "allow", findings, ...timedOut };
     }
     if (verdict && verdict.reason) {
-      const reason2 = verdict.reason;
+      const reason2 = `${formatReason(allJudgeable, "chat", "This reply", tier2)}
+
+${verdict.reason}`;
       if (tier2 === "never" || failing.length === 0 || !shouldBlock(blockOpts, now, failing)) {
         return { allow: true, decision: "ask", reason: reason2, advisory: reason2, findings, ...timedOut };
       }
@@ -39465,342 +39871,6 @@ function shouldBlock(opts, now, failing) {
   return true;
 }
 
-// dist/adapters/judge-measurement.js
-var TOKEN_FIELDS = ["input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"];
-var MODEL_FIELDS = ["inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens", "webSearchRequests", "costUSD", "contextWindow", "maxOutputTokens"];
-function record2(value2) {
-  return typeof value2 === "object" && value2 !== null && !Array.isArray(value2) ? value2 : void 0;
-}
-function nonnegative(value2) {
-  return typeof value2 === "number" && Number.isFinite(value2) && value2 >= 0 ? value2 : null;
-}
-function measuredFields(value2, fields) {
-  const object = record2(value2);
-  if (!object)
-    return null;
-  const measured = Object.fromEntries(fields.flatMap((field2) => {
-    const number = nonnegative(object[field2]);
-    return number === null || field2 !== "costUSD" && !Number.isSafeInteger(number) ? [] : [[field2, number]];
-  }));
-  return Object.keys(measured).length ? measured : null;
-}
-function nativeJudgeResult(stdout) {
-  try {
-    const result = record2(JSON.parse(stdout.trim()));
-    return result?.["type"] === "result" ? result : void 0;
-  } catch {
-    return void 0;
-  }
-}
-function judgeMeasurement(stdout, provider, outcome, structuredOutput) {
-  const result = structuredOutput ? nativeJudgeResult(stdout) : void 0;
-  const reportedCostUsd = nonnegative(result?.["total_cost_usd"]);
-  const modelUsage = Object.fromEntries(Object.entries(record2(result?.["modelUsage"]) ?? {}).flatMap(([model, value2]) => {
-    if (!/^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,119}$/.test(model))
-      return [];
-    const measured = measuredFields(value2, MODEL_FIELDS);
-    return measured ? [[model, measured]] : [];
-  }));
-  return {
-    provider: result ? "claude" : provider,
-    outcome: result?.["is_error"] === true ? "failed" : outcome,
-    reportedCostUsd,
-    invoiceCostUsd: null,
-    costBasis: reportedCostUsd === null ? "unknown" : "provider-reported-api-estimate",
-    usage: measuredFields(result?.["usage"], TOKEN_FIELDS),
-    modelUsage: Object.keys(modelUsage).length ? modelUsage : null
-  };
-}
-
-// dist/adapters/judge-receipts.js
-import { randomUUID } from "node:crypto";
-import { appendFileSync, closeSync, constants, openSync } from "node:fs";
-import { isAbsolute } from "node:path";
-var activeCapture;
-function receiptAppender(env) {
-  const path3 = env["PLAIN_ENGLISH_JUDGE_RECEIPTS"];
-  if (!path3)
-    return void 0;
-  return (receipt) => {
-    let fd;
-    try {
-      if (!isAbsolute(path3))
-        throw new Error("absolute receipt destination required");
-      fd = openSync(path3, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0), 384);
-      appendFileSync(fd, JSON.stringify({ schemaVersion: 1, ...receipt }) + "\n");
-      return true;
-    } catch {
-      if (activeCapture?.path === path3)
-        activeCapture.captureHealthy = false;
-      process.stderr.write("plain-english: model usage capture unavailable.\n");
-      return false;
-    } finally {
-      if (fd !== void 0) {
-        try {
-          closeSync(fd);
-        } catch {
-        }
-      }
-    }
-  };
-}
-function initializeJudgeReceipts(env = process.env) {
-  const append = receiptAppender(env);
-  const path3 = env["PLAIN_ENGLISH_JUDGE_RECEIPTS"];
-  if (!append || !path3)
-    return () => {
-    };
-  const state = { path: path3, captureId: randomUUID(), issuedCalls: 0, completedCalls: 0, captureHealthy: true };
-  activeCapture = state;
-  append({ phase: "capture-enabled", captureVersion: 1, captureId: state.captureId });
-  return () => {
-    append({
-      phase: "capture-finished",
-      captureId: state.captureId,
-      issuedCalls: state.issuedCalls,
-      completedCalls: state.completedCalls,
-      captureHealthy: state.captureHealthy
-    });
-    if (activeCapture === state)
-      activeCapture = void 0;
-  };
-}
-function startJudgeReceipt(env, provider) {
-  const append = receiptAppender(env);
-  if (!append)
-    return () => {
-    };
-  const state = activeCapture?.path === env["PLAIN_ENGLISH_JUDGE_RECEIPTS"] ? activeCapture : void 0;
-  if (state)
-    state.issuedCalls++;
-  const callId = randomUUID();
-  append({ phase: "started", callId, provider, ...state ? { captureId: state.captureId } : {} });
-  return (measurement) => {
-    if (state)
-      state.completedCalls++;
-    append({ phase: "finished", callId, ...state ? { captureId: state.captureId } : {}, ...measurement });
-  };
-}
-
-// dist/adapters/judge-spawn.js
-import { spawnSync } from "node:child_process";
-function spawnJudge(filled, opts, env) {
-  const provider = opts.command === "claude" ? "claude" : opts.command === "vibe" ? "vibe" : "unknown";
-  const formatIndex = opts.args.indexOf("--output-format");
-  const structuredOutput = formatIndex !== -1 && opts.args[formatIndex + 1] === "json";
-  const finishReceipt = startJudgeReceipt(env, provider);
-  const measured = (stdout, outcome) => {
-    const measurement = judgeMeasurement(stdout, provider, outcome, structuredOutput);
-    finishReceipt(measurement);
-    try {
-      opts.onMeasurement?.(measurement);
-    } catch {
-    }
-  };
-  let out;
-  try {
-    out = spawnSync(opts.command, [...opts.args, filled], {
-      encoding: "utf8",
-      timeout: opts.timeoutMs ?? JUDGE_TIMEOUT_MS,
-      cwd: opts.cwd,
-      env: {
-        ...env,
-        [JUDGE_MARKER]: "1",
-        ...opts.command === "vibe" ? {
-          PLAIN_ENGLISH_VIBE_JUDGE: "0",
-          VIBE_INCLUDE_PROJECT_CONTEXT: "false",
-          VIBE_INCLUDE_PROMPT_DETAIL: "false",
-          VIBE_SYSTEM_PROMPT_ID: "minimal",
-          VIBE_MCP_SERVERS: "[]"
-        } : {}
-      },
-      // A judge that inherits stdin can block on it forever.
-      stdio: ["ignore", "pipe", "pipe"],
-      maxBuffer: 4 * 1024 * 1024
-    });
-  } catch {
-    measured("", "unavailable");
-    opts.onUnavailable?.("could not start");
-    return void 0;
-  }
-  if (out.error || out.status !== 0) {
-    measured(out.stdout ?? "", out.error && "code" in out.error && out.error.code === "ETIMEDOUT" ? "timed_out" : out.error ? "unavailable" : "failed");
-    opts.onUnavailable?.(out.error && "code" in out.error && out.error.code === "ETIMEDOUT" ? "timed out" : out.error ? "could not start" : "failed");
-    return void 0;
-  }
-  measured(out.stdout ?? "", "complete");
-  const verdict = parseVerdict(out.stdout ?? "");
-  if (!verdict)
-    opts.onUnavailable?.("returned no usable answer");
-  return verdict;
-}
-
-// dist/adapters/judge.js
-var JUDGE_MARKER = "PLAIN_ENGLISH_CHAT_JUDGE";
-var JUDGE_TIMEOUT_MS = CHAT_JUDGE_CALL_MS;
-var CLAUDE_JUDGE_ARGS = [
-  "-p",
-  "--tools",
-  "",
-  "--disallowed-tools",
-  "*",
-  "--strict-mcp-config",
-  "--safe-mode",
-  "--disable-slash-commands",
-  "--no-session-persistence",
-  "--output-format",
-  "json"
-];
-var VIBE_JUDGE_ARGS = [
-  "--output",
-  "text",
-  "--max-turns",
-  "1",
-  "--disabled-tools",
-  "*",
-  "--max-price",
-  "0.05",
-  "-p"
-];
-function isJudge(environment = nodeIo.env) {
-  return environment[JUDGE_MARKER] === "1";
-}
-function lastAsked(payload, reader, io) {
-  for (const key of ["prompt", "user_message", "userMessage", "last_user_message"]) {
-    const v = payload[key];
-    if (typeof v === "string" && v.trim())
-      return v;
-  }
-  try {
-    return reader?.lastAsk?.(payload, io);
-  } catch {
-    return void 0;
-  }
-}
-function judgeInput(reply, ask, findings) {
-  return [
-    "What the reader last said:",
-    (ask ?? "(not available)").slice(0, 4e3),
-    "",
-    "What the linter measured:",
-    ...findings.map((f) => `- ${f.ruleId}: ${f.message ?? ""}`.trimEnd()),
-    "",
-    "The reply:",
-    reply.text.slice(0, 2e4)
-  ].join("\n");
-}
-var DOCS_MAX_JUDGE_BYTES = 256 * 1024;
-function overDocsJudgeLimit(payload) {
-  return payload.length > DOCS_MAX_JUDGE_BYTES;
-}
-function parseVerdict(stdout) {
-  const native = nativeJudgeResult(stdout);
-  if (native) {
-    return native["is_error"] === true || typeof native["result"] !== "string" ? void 0 : parseVerdict(native["result"]);
-  }
-  const text4 = stdout.trim();
-  if (!text4)
-    return void 0;
-  const start = text4.indexOf("{");
-  const end = text4.lastIndexOf("}");
-  if (start === -1 || end <= start)
-    return void 0;
-  let body;
-  try {
-    body = JSON.parse(text4.slice(start, end + 1));
-  } catch {
-    return void 0;
-  }
-  if (typeof body !== "object" || body === null)
-    return void 0;
-  const ok3 = body["ok"];
-  if (typeof ok3 !== "boolean")
-    return void 0;
-  if (ok3)
-    return { ok: true };
-  const reason = body["reason"];
-  if (typeof reason !== "string" || !reason.trim())
-    return void 0;
-  return { ok: false, reason: reason.trim() };
-}
-function usableReason(reason, ruleSet) {
-  return lintText(reason, ruleSet, { allowInlineSuppression: false }).errorCount === 0;
-}
-var ModelRequest = class extends Error {
-  request;
-  constructor(request) {
-    super("model answer needed");
-    this.request = request;
-  }
-};
-function answerKey(filled) {
-  return sha256(filled);
-}
-function hostRoute(payload, environment = nodeIo.env) {
-  if (environment["PLAIN_ENGLISH_MODEL_ROUTE"] !== "host")
-    return void 0;
-  const raw = payload["plainEnglishModel"];
-  const record4 = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
-  const answers = Array.isArray(record4["answers"]) ? record4["answers"].flatMap((item) => {
-    if (typeof item !== "object" || item === null)
-      return [];
-    const answer = item;
-    if (typeof answer["key"] !== "string")
-      return [];
-    const usage = typeof answer["usage"] === "object" && answer["usage"] !== null ? answer["usage"] : void 0;
-    return [{
-      key: answer["key"],
-      ...typeof answer["text"] === "string" ? { text: answer["text"] } : {},
-      ...answer["unavailable"] === "timed out" ? { unavailable: "timed out" } : {},
-      ...usage ? { usage } : {}
-    }];
-  }) : [];
-  const deadline = typeof record4["deadline"] === "number" && Number.isFinite(record4["deadline"]) ? record4["deadline"] : void 0;
-  return { answers, ...deadline !== void 0 ? { deadline } : {} };
-}
-function answerFromMod(filled, opts, answered) {
-  const key = answerKey(filled);
-  const index2 = answered.answers.findIndex((answer2) => answer2.key === key);
-  if (index2 === -1)
-    throw new ModelRequest({ key, prompt: filled, timeoutMs: opts.timeoutMs ?? JUDGE_TIMEOUT_MS });
-  const answer = answered.answers[index2];
-  if (index2 === answered.answers.length - 1) {
-    const measurement = {
-      provider: "claude",
-      outcome: answer.text !== void 0 ? "complete" : answer.unavailable === "timed out" ? "timed_out" : "failed",
-      reportedCostUsd: null,
-      invoiceCostUsd: null,
-      costBasis: "unknown",
-      usage: answer.usage ?? null,
-      modelUsage: null
-    };
-    startJudgeReceipt(opts.env ?? nodeIo.env, "claude")(measurement);
-    try {
-      opts.onMeasurement?.(measurement);
-    } catch {
-    }
-  }
-  if (answer.text === void 0) {
-    opts.onUnavailable?.(answer.unavailable ?? "failed");
-    return void 0;
-  }
-  const verdict = parseVerdict(answer.text);
-  if (!verdict)
-    opts.onUnavailable?.("returned no usable answer");
-  return verdict;
-}
-function runJudge(input, opts) {
-  const environment = opts.env ?? nodeIo.env;
-  if (isJudge(environment))
-    return void 0;
-  if (!opts.prompt.includes("$ARGUMENTS"))
-    return void 0;
-  const filled = opts.prompt.replace("$ARGUMENTS", input);
-  if (opts.answered)
-    return answerFromMod(filled, opts, opts.answered);
-  return spawnJudge(filled, opts, environment);
-}
-
 // dist/chat/turn.js
 var hash2 = sha256;
 function chatTurnId(payload, reader, reply, projectDir, now, io = nodeIo) {
@@ -39831,13 +39901,13 @@ function toPosix(path3) {
 
 // dist/hook-check.js
 var CONFIGURATION_UNAVAILABLE = "plain-english: configuration unavailable; using local built-in pattern checks as advice only.";
-function ruleSetFor(cwd, io) {
+function ruleSetFor(cwd, io, fallback = "never") {
   try {
-    return resolveRuleSet(io.path.resolve(io.cwd, cwd), io);
+    return resolveRuleSet(io.path.resolve(io.cwd, cwd), io, fallback);
   } catch {
     io.notice(CONFIGURATION_UNAVAILABLE);
-    const fallback = compile(loadDefault(io));
-    return { ...fallback, modelChecks: false, chat: { ...fallback.chat, failOn: "never" } };
+    const fallback2 = compile(loadDefault(io));
+    return { ...fallback2, modelChecks: false, chat: { ...fallback2.chat, failOn: "never" } };
   }
 }
 function modelChecksEnabled(ruleSet, profile, io) {
@@ -39849,6 +39919,8 @@ function modelCommand(agent, model) {
   return agent === "vibe" ? { command: "vibe", args: VIBE_JUDGE_ARGS } : { command: "claude", args: [...CLAUDE_JUDGE_ARGS, ...model ? ["--model", model] : []] };
 }
 function hookCheck(check) {
+  if (isJudge(check.io.env))
+    return { stdout: "", exitCode: 0 };
   if (check.channel === "chat")
     return chatCheck(check);
   const { channel, payload, profile, io, answered } = check;
@@ -39859,7 +39931,7 @@ function hookCheck(check) {
   const parsed = profile.parse(payload);
   let decision = decide(parsed, channel, { budgetMs, alreadyApplied: event === "post", io });
   const projectDir = projectDirFor(parsed, void 0, io);
-  const ruleSet = ruleSetFor(projectDir, io);
+  const ruleSet = ruleSetFor(projectDir, io, channel === "docs" ? "error" : "never");
   const requests = [];
   if (channel === "docs" || channel === "github" && parsed.tool === "bash") {
     const files3 = scopedDocsFiles(parsed, ruleSet, void 0, { alreadyApplied: event === "post", io }).filter((file) => file.text.trim() && !["CLAUDE.md", "writing-style.md"].includes(io.path.basename(file.path)));
@@ -39875,18 +39947,21 @@ function hookCheck(check) {
   const texts = channel === "github" && parsed.tool === "bash" ? extractFromBash(String(parsed.input["command"] ?? ""), parsed.cwd || projectDir, io) : channel === "issue" ? extractFromIssue(parsed.input) : [];
   if (texts.length)
     requests.push({ channel, input: JSON.stringify({ texts }) });
-  const semanticPhase = ruleSet.failOn === "never" ? profile.advisoryPhase ?? "pre" : "pre";
-  if (event === semanticPhase && decision.allow && !isJudge(environment) && modelChecksEnabled(ruleSet, profile, io)) {
+  if (decision.allow && !isJudge(environment) && modelChecksEnabled(ruleSet, profile, io)) {
     const deadline = answered?.deadline ?? io.now() + DOCS_JUDGE_CALL_MS;
     if (answered)
       answered.deadline = deadline;
     for (const request of requests) {
+      const requestRuleSet = request.channel === "docs" && channel !== "docs" ? ruleSetFor(projectDir, io, "error") : ruleSet;
+      const semanticPhase = requestRuleSet.failOn === "never" ? profile.advisoryPhase ?? "pre" : "pre";
+      if (event !== semanticPhase)
+        continue;
       if (hasAck(request.channel, projectDir, void 0, io) || overDocsJudgeLimit(request.input))
         continue;
       const timeoutMs = Math.max(0, deadline - io.now());
       if (timeoutMs === 0)
         break;
-      const prompt = renderPrompts(ruleSet, "prose")[request.channel];
+      const prompt = renderPrompts(requestRuleSet, "prose")[request.channel];
       if (!prompt)
         continue;
       const verdict = runJudge(request.input, {
@@ -39898,13 +39973,17 @@ function hookCheck(check) {
         onUnavailable: unavailable,
         ...answered ? { answered } : {}
       });
-      if (verdict && !verdict.ok && verdict.reason && usableReason(verdict.reason, ruleSet)) {
+      if (verdict && !verdict.ok && verdict.reason && usableReason(verdict.reason, requestRuleSet)) {
+        const reason = `plain-english ${request.channel} check:
+${verdict.reason}
+
+Full ruleset: https://github.com/nordscope-fi/plain-english/blob/main/docs/writing-style.md`;
         decision = {
           ...decision,
           allow: event === "post",
-          decision: event === "post" ? "allow" : ruleSet.failOn === "never" ? "ask" : "deny",
-          reason: verdict.reason,
-          advisory: verdict.reason
+          decision: event === "post" ? "allow" : requestRuleSet.failOn === "never" ? "ask" : "deny",
+          reason,
+          advisory: reason
         };
         break;
       }
@@ -41343,10 +41422,9 @@ var STARTER_CONFIG = `# Project config for plain-english.
 version: 1
 extends: default
 
-# Findings are reported and the run still exits 0. Set this to "error" to make
-# blocking findings fail the build and refuse the write, or "warn" to fail on
-# warnings too.
-failOn: never
+# File lint reports findings and exits 0. Markdown hooks refuse errors so the
+# agent can rewrite. Set failOn: never for advisory Markdown writes, "error" to
+# fail file lint on errors too, or "warn" to fail both checks on warnings.
 
 # Extra model checks can send prose through your configured provider.
 # Set modelChecks: false to use only local pattern checks.
@@ -43039,12 +43117,20 @@ function parseArgs2(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith("--")) {
+      if (a === "--model" && command3 === "lint") {
+        flags["model"] = true;
+        continue;
+      }
       if (a === "--source-prose") {
         flags["source-prose"] = true;
         continue;
       }
       if (a === "--paths-from-stdin") {
         flags["paths-from-stdin"] = true;
+        continue;
+      }
+      if (a === "--show-suppressed") {
+        flags["show-suppressed"] = true;
         continue;
       }
       const eq = a.indexOf("=");
@@ -43167,7 +43253,54 @@ async function cmdLint(args) {
   const sourceProse = args.flags["source-prose"] === true || args.flags["source-prose"] === "true";
   if (sourceProse && args.flags["chat"])
     throw new RuleError("--source-prose checks source files and cannot be combined with --chat.");
-  const scan = (text4, file) => sourceProse && (file === "<stdin>" || SOURCE_PROSE_EXTENSIONS.has(extname2(file).toLowerCase())) ? lintSourceText(text4, ruleSet, { filename: file === "<stdin>" ? "copy.tsx" : file }) : lintText(text4, ruleSet);
+  if (args.flags["model"] !== void 0 && args.flags["model"] !== true)
+    throw new RuleError("--model takes no value. Put the file or directory after the flag.");
+  const model = args.flags["model"] === true;
+  if (model && (sourceProse || args.flags["chat"]))
+    throw new RuleError("--model checks Markdown drafts and cannot be combined with --chat or --source-prose.");
+  if (model && ruleSet.modelChecks === false)
+    process.stderr.write("plain-english: model checks disabled by project configuration; pattern checks still apply.\n");
+  const scan = (text4, file) => {
+    const result = sourceProse && (file === "<stdin>" || SOURCE_PROSE_EXTENSIONS.has(extname2(file).toLowerCase())) ? lintSourceText(text4, ruleSet, { filename: file === "<stdin>" ? "copy.tsx" : file }) : lintText(text4, ruleSet);
+    if (!model || ruleSet.modelChecks === false || !text4.trim() || file !== "<stdin>" && ![".md", ".markdown", ".mdx"].includes(extname2(file).toLowerCase()) || ["CLAUDE.md", "writing-style.md"].includes(basename4(file)) || directivesIn(text4).some((directive) => directive.scope === "file"))
+      return result;
+    const input = JSON.stringify({ files: [{ path: file === "<stdin>" ? file : relative5(root, file), text: text4 }] });
+    if (overDocsJudgeLimit(input)) {
+      process.stderr.write("plain-english: draft exceeds the model check size limit; pattern checks still apply.\n");
+      return result;
+    }
+    const verdict = runJudge(input, {
+      prompt: renderPrompts(ruleSet, "prose")["docs"],
+      command: "claude",
+      args: CLAUDE_JUDGE_ARGS,
+      cwd: root,
+      onUnavailable: (reason) => process.stderr.write("plain-english: extra model check " + reason + "; pattern checks still apply.\n")
+    });
+    if (verdict && !verdict.ok && verdict.reason) {
+      const findings = verdict.findings ?? [{ quote: text4.split(/\r?\n/)[0] ?? "", reason: verdict.reason }];
+      for (const finding of findings) {
+        const at = text4.indexOf(finding.quote);
+        if (at === -1) {
+          process.stderr.write("plain-english: model finding quoted text outside the draft; omitted.\n");
+          continue;
+        }
+        const before = text4.slice(0, at).split(/\r?\n/);
+        const end = text4.slice(0, at + finding.quote.length).split(/\r?\n/);
+        result.findings.push({
+          ruleId: "model-shape",
+          severity: "error",
+          match: finding.quote,
+          message: finding.reason,
+          line: before.length,
+          column: before[before.length - 1].length + 1,
+          endLine: end.length,
+          endColumn: end[end.length - 1].length + 1,
+          lineText: text4.split(/\r?\n/)[before.length - 1] ?? ""
+        });
+      }
+    }
+    return result;
+  };
   if (args.flags["chat"])
     return cmdLintChat(args, root, ruleSet, format, failOn);
   let targets = args.positionals;
@@ -43663,6 +43796,8 @@ LINT OPTIONS
   --show-suppressed                  what the config's allow entries hid, per
                                      entry and per rule, and which of them hid
                                      nothing at all
+  --model                            send selected Markdown drafts to Claude for
+                                     optional sentence and document shape checks
   --source-prose                     also check strings and JSX text in JS/TS
                                      files; findings use original source lines
   --paths-from-stdin                 read the paths to check from standard

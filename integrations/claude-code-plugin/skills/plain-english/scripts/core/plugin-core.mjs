@@ -13,7 +13,7 @@ import {
   resolveRuleSet,
   sentences,
   sha256
-} from "./chunk-ZPUXDFMG.mjs";
+} from "./chunk-S3F34WRH.mjs";
 import "./chunk-ZVATLAGB.mjs";
 import "./chunk-IKH6G3OL.mjs";
 import "./chunk-KWWQFVSE.mjs";
@@ -340,8 +340,8 @@ function unexplainedSuppressions(text, directiveView, ruleSet, sourceLines, sile
   return findings;
 }
 function isGlossed(text, start, end) {
-  const before = text.slice(Math.max(0, start - 60), start);
-  const after = text.slice(end, end + 40);
+  const before = text.slice(Math.max(0, start - 60), start).replace(/[*_]+$/, "");
+  const after = text.slice(end, end + 40).replace(/^[*_]+/, "");
   return /\b(called|named|known as|termed|dubbed|abbreviated|short for|stands for|an acronym for)\s+[("'`]?$/i.test(before) || /^[)"'`]?\s*(stands for|means|is short for)\b/i.test(after) || /^[)"'`]?\s*,\s*(which|meaning)\b/i.test(after) || /^\s*\(/.test(after) ||  
   /[a-z]\s*\(\s*$/.test(before);
 }
@@ -392,6 +392,23 @@ function readabilityFindings(text, ruleSet, starts, sourceLines, suppressed, sil
     out.push(finding);
   };
   for (const rule of active) {
+    if (rule.kind === "bold-led-list") {
+      const prose = maskNonProse(text, { maskComments: true });
+      const proseLines = prose.split("\n");
+      for (const match of text.matchAll(/^[ \t]*(?:[-+*]|\d+[.)])[ \t]+\*\*[^*\n]+?(?:[.:]\*\*|\*\*[.:])[ \t]+(?=\S)/gm)) {
+        const start = match.index + match[0].indexOf("**");
+        const end = match.index + match[0].trimEnd().length;
+        if (!prose.slice(start, end).trim()) continue;
+        const { line } = locate(starts, start);
+        const allowed = allowedBy(ruleSet, rule.id, proseLines[line - 1] ?? "");
+        if (allowed) {
+          silenced.push({ pattern: allowed.entry.pattern, ruleId: rule.id, line });
+          continue;
+        }
+        add(rule, start, end);
+      }
+      continue;
+    }
     if (rule.kind === "reply-length") {
       const max = rule.maxWords ?? 250;
       let words = 0;
@@ -401,7 +418,7 @@ function readabilityFindings(text, ruleSet, starts, sourceLines, suppressed, sil
           rule,
           0,
           Math.min(text.length, firstLineEnd(text)),
-          `${words} words of prose, over ${max}.` + (rule.message ? ` ${rule.message}` : "")
+          `${words} words of prose, over ${max}. Cut at least ${words - max} words.` + (rule.message ? ` ${rule.message}` : "")
         );
       }
       continue;
@@ -1502,7 +1519,7 @@ function decideSingle(event, channel, opts = {}) {
   } else {
     texts = extractFromIssue(event.input);
   }
-  const ruleSet = opts.ruleSet ?? resolveRuleSet(projectDir, io);
+  const ruleSet = opts.ruleSet ?? resolveRuleSet(projectDir, io, channel === "docs" ? "error" : "never");
   if (files.length) {
     files = filterScopedFiles(files, projectDir, ruleSet, io);
   }
@@ -1562,25 +1579,23 @@ function orderForChat(findings) {
 }
 function formatReason(errors, channel, label, failOn = "error") {
   const ordered = channel === "chat" ? orderForChat(errors) : errors;
-  const shown = ordered.slice(0, 5);
-  const lines = shown.map((f) => {
+  const lines = ordered.map((f) => {
     const hint = f.message ? ` ${f.message}` : "";
     return `  line ${f.line}: ${(JSON.stringify(f.match))} (${f.ruleId})${hint}`;
   });
-  const more = ordered.length > shown.length ? `
-  ...and ${ordered.length - shown.length} more` : "";
   const remedies = channel === "docs" ? [
-    "  1. <!-- plain-english-disable-next-line " + (shown[0]?.ruleId ?? "rule-id") + ": replace this with your reason -->",
+    "  1. <!-- plain-english-disable-next-line " + (ordered[0]?.ruleId ?? "rule-id") + ": replace this with your reason -->",
     "  2. add the path to `exclude` in .plain-english.yml"
   ] : [];
   remedies.push(`  ${remedies.length + 1}. set the reported rules to \`severity: ${failOn === "warn" ? "off" : "warn"}\` in .plain-english.yml`);
   return [
+    `plain-english ${channel} check:`,
     `${label ?? CHANNEL_LABEL[channel]} contains writing that reads as machine-generated:`,
     "",
-    lines.join("\n") + more,
+    lines.join("\n"),
     "",
     "Rewrite the quoted text in plain, direct language.",
-    "Full ruleset: docs/writing-style.md",
+    "Full ruleset: skills/plain-english/scripts/core/default-rules.mjs",
     "",
     "Narrower ways to allow this, in order of preference:",
     ...remedies,
@@ -1645,7 +1660,9 @@ function decideChat(reply, opts) {
       return { allow: true, decision: "allow", findings, ...timedOut };
     }
     if (verdict && verdict.reason) {
-      const reason2 = verdict.reason;
+      const reason2 = `${formatReason(allJudgeable, "chat", "This reply", tier)}
+
+${verdict.reason}`;
       if (tier === "never" || failing.length === 0 || !shouldBlock(blockOpts, now, failing)) {
         return { allow: true, decision: "ask", reason: reason2, advisory: reason2, findings, ...timedOut };
       }
@@ -1737,6 +1754,10 @@ var VIBE_JUDGE_ARGS = [
 function isJudge(environment = nodeIo.env) {
   return environment[JUDGE_MARKER] === "1";
 }
+function isJudgePrompt(text) {
+  return text.startsWith(`${(JUDGE_MARKER)}
+`) || text.startsWith("# GENERATED by `plain-english render` from rules/default.yml. Do not edit.\n\n") && (text.includes("\n\nA reply is about to be sent.") || text.includes("\n\nYou are a plain-English gate ")) && text.includes("\nHook input (") && text.includes("Respond with ONLY JSON");
+}
 function lastAsked(payload, reader, io) {
   for (const key of ["prompt", "user_message", "userMessage", "last_user_message"]) {
     const v = payload[key];
@@ -1784,6 +1805,11 @@ function parseVerdict(stdout) {
   const ok = body["ok"];
   if (typeof ok !== "boolean") return void 0;
   if (ok) return { ok: true };
+  const rawFindings = body["findings"];
+  if (Array.isArray(rawFindings) && rawFindings.length && rawFindings.every((item) => item && typeof item === "object" && typeof item.quote === "string" && item.quote.trim() && typeof item.reason === "string" && item.reason.trim())) {
+    const findings = rawFindings.map((item) => ({ quote: item.quote, reason: item.reason.trim() }));
+    return { ok: false, reason: findings.map((item) => JSON.stringify(item.quote) + " " + item.reason).join("\n"), findings };
+  }
   const reason = body["reason"];
   if (typeof reason !== "string" || !reason.trim()) return void 0;
   return { ok: false, reason: reason.trim() };
@@ -1836,7 +1862,8 @@ function runJudge(input, opts) {
   if (!opts.prompt.includes("$ARGUMENTS")) return void 0;
   const filled = opts.prompt.replace("$ARGUMENTS", input);
   if (opts.answered) return answerFromMod(filled, opts, opts.answered);
-  return spawnJudge(filled, opts, environment);
+  return spawnJudge(`${(JUDGE_MARKER)}
+${filled}`, opts, environment);
 }
 
 function field(payload, ...names) {
@@ -2345,12 +2372,13 @@ function structureListForPrompt(ruleset) {
   return ruleset.structures.map((s) => `${s.name} (${s.description.replace(/\s+/g, " ").trim()})`).join("; ");
 }
 var JSON_CONTRACT = 'Respond with ONLY JSON, nothing else: {"ok": true} if it passes, or {"ok": false, "reason": "<quote the offending substring verbatim, then give a one-line plain rewrite>"} if it does not.';
+var FINDINGS_CONTRACT = 'Respond with ONLY JSON, nothing else: {"ok": true} if it passes, or {"ok": false, "findings": [{"quote": "<exact offending substring>", "reason": "<one-line plain rewrite>"}]} if it does not. Include every certain finding in the findings array.';
 var CALIBRATION = [
   'CALIBRATION. Most text you see is fine. A pass is the normal answer, and returning one is a correct, complete job. Do not go looking for something to flag.\n\nSELF-CONSISTENCY. If your reasoning arriv',
   'es at the conclusion that the text is acceptable, you MUST return {"ok": true}. Never return a failure whose reason says the content passes, says no violation was found, or hedges about whether a rule',
-  ' applies. A failure means you located a specific, quotable problem and are certain about it.\n\nONE FLAG. Report the single clearest problem. Do not accumulate borderline observations, and do not flag',
-  ' a phrase you would accept if you saw it in a well-edited document.\n\nNO SECOND-GUESSING A REWRITE. If the text reads as a plain, direct statement of fact, it passes, even if you can imagine a differ',
-  'ent phrasing.'
+  ' applies. A failure means you located a specific, quotable problem and are certain about it.\n\nReport every certain problem, once per passage. Do not accumulate borderline observations, and do not fl',
+  'ag a phrase you would accept if you saw it in a well-edited document.\n\nNO SECOND-GUESSING A REWRITE. If the text reads as a plain, direct statement of fact, it passes, even if you can imagine a diff',
+  'erent phrasing.'
 ].join("");
 var PRECISION = [
   "Before writing your reason, quote the exact substring from the text that triggered it. If you cannot find that substring verbatim in the text, do not flag it. The deterministic linter has already chec",
@@ -2430,7 +2458,7 @@ function renderPrompts(ruleset, inputFormat = "tool") {
     "",
     PRECISION,
     "",
-    JSON_CONTRACT
+    FINDINGS_CONTRACT
   ].join("\n");
   const readable = ruleset.chat.readable ? [
     TXT_BANNER,
@@ -2490,7 +2518,7 @@ function renderPrompts(ruleset, inputFormat = "tool") {
     "",
     PRECISION,
     "",
-    JSON_CONTRACT
+    FINDINGS_CONTRACT
   ].join("\n");
   const issue = [
     TXT_BANNER,
@@ -2531,7 +2559,7 @@ function renderPrompts(ruleset, inputFormat = "tool") {
     "",
     PRECISION,
     "",
-    JSON_CONTRACT
+    FINDINGS_CONTRACT
   ].join("\n");
   const chat = [
     TXT_BANNER,
@@ -2596,13 +2624,13 @@ function wrap(text, continuation = "", width = 78) {
 }
 
 var CONFIGURATION_UNAVAILABLE = "plain-english: configuration unavailable; using local built-in pattern checks as advice only.";
-function ruleSetFor(cwd, io) {
+function ruleSetFor(cwd, io, fallback = "never") {
   try {
-    return resolveRuleSet(io.path.resolve(io.cwd, cwd), io);
+    return resolveRuleSet(io.path.resolve(io.cwd, cwd), io, fallback);
   } catch {
     io.notice(CONFIGURATION_UNAVAILABLE);
-    const fallback = compile(loadDefault(io));
-    return { ...fallback, modelChecks: false, chat: { ...fallback.chat, failOn: "never" } };
+    const fallback2 = compile(loadDefault(io));
+    return { ...fallback2, modelChecks: false, chat: { ...fallback2.chat, failOn: "never" } };
   }
 }
 function modelChecksEnabled(ruleSet, profile, io) {
@@ -2613,6 +2641,7 @@ function modelCommand(agent, model) {
   return agent === "vibe" ? { command: "vibe", args: VIBE_JUDGE_ARGS } : { command: "claude", args: [...CLAUDE_JUDGE_ARGS, ...model ? ["--model", model] : []] };
 }
 function hookCheck(check) {
+  if (isJudge(check.io.env)) return { stdout: "", exitCode: 0 };
   if (check.channel === "chat") return chatCheck(check);
   const { channel, payload, profile, io, answered } = check;
   const event = check.event ?? "pre";
@@ -2622,7 +2651,7 @@ function hookCheck(check) {
   const parsed = profile.parse(payload);
   let decision = decide(parsed, channel, { budgetMs, alreadyApplied: event === "post", io });
   const projectDir = projectDirFor(parsed, void 0, io);
-  const ruleSet = ruleSetFor(projectDir, io);
+  const ruleSet = ruleSetFor(projectDir, io, channel === "docs" ? "error" : "never");
   const requests = [];
   if (channel === "docs" || channel === "github" && parsed.tool === "bash") {
     const files = scopedDocsFiles(parsed, ruleSet, void 0, { alreadyApplied: event === "post", io }).filter((file) => file.text.trim() && !["CLAUDE.md", "writing-style.md"].includes(io.path.basename(file.path)));
@@ -2636,15 +2665,17 @@ function hookCheck(check) {
   }
   const texts = channel === "github" && parsed.tool === "bash" ? extractFromBash(String(parsed.input["command"] ?? ""), parsed.cwd || projectDir, io) : channel === "issue" ? extractFromIssue(parsed.input) : [];
   if (texts.length) requests.push({ channel, input: JSON.stringify({ texts }) });
-  const semanticPhase = ruleSet.failOn === "never" ? profile.advisoryPhase ?? "pre" : "pre";
-  if (event === semanticPhase && decision.allow && !isJudge(environment) && modelChecksEnabled(ruleSet, profile, io)) {
+  if (decision.allow && !isJudge(environment) && modelChecksEnabled(ruleSet, profile, io)) {
     const deadline = answered?.deadline ?? io.now() + DOCS_JUDGE_CALL_MS;
     if (answered) answered.deadline = deadline;
     for (const request of requests) {
+      const requestRuleSet = request.channel === "docs" && channel !== "docs" ? ruleSetFor(projectDir, io, "error") : ruleSet;
+      const semanticPhase = requestRuleSet.failOn === "never" ? profile.advisoryPhase ?? "pre" : "pre";
+      if (event !== semanticPhase) continue;
       if (hasAck(request.channel, projectDir, void 0, io) || overDocsJudgeLimit(request.input)) continue;
       const timeoutMs = Math.max(0, deadline - io.now());
       if (timeoutMs === 0) break;
-      const prompt = renderPrompts(ruleSet, "prose")[request.channel];
+      const prompt = renderPrompts(requestRuleSet, "prose")[request.channel];
       if (!prompt) continue;
       const verdict = runJudge(request.input, {
         prompt,
@@ -2654,13 +2685,17 @@ function hookCheck(check) {
         onUnavailable: unavailable,
         ...answered ? { answered } : {}
       });
-      if (verdict && !verdict.ok && verdict.reason && usableReason(verdict.reason, ruleSet)) {
+      if (verdict && !verdict.ok && verdict.reason && usableReason(verdict.reason, requestRuleSet)) {
+        const reason = `plain-english ${request.channel} check:
+${verdict.reason}
+
+Full ruleset: skills/plain-english/scripts/core/default-rules.mjs`;
         decision = {
           ...decision,
           allow: event === "post",
-          decision: event === "post" ? "allow" : ruleSet.failOn === "never" ? "ask" : "deny",
-          reason: verdict.reason,
-          advisory: verdict.reason
+          decision: event === "post" ? "allow" : requestRuleSet.failOn === "never" ? "ask" : "deny",
+          reason,
+          advisory: reason
         };
         break;
       }
@@ -2897,7 +2932,17 @@ var claudeCodeChat = {
     const now = Date.now();
     const out = [];
     for (const path of transcripts(options.sinceDays, now)) {
+      let firstUser = true;
+      let judge = false;
       readJsonl(path, (record3, line) => {
+        if (firstUser) {
+          const prompt = typedUserText(record3);
+          if (prompt) {
+            firstUser = false;
+            judge = isJudgePrompt(prompt);
+          }
+        }
+        if (judge) return;
         const texts = assistantText(record3);
         if (!texts.length) return;
         const cwd = typeof record3["cwd"] === "string" ? record3["cwd"] : void 0;
