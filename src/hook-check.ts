@@ -127,12 +127,13 @@ export function hookCheck(check: HookCheck): HookResult {
         ...(answered ? { answered } : {}),
       });
       if (verdict && !verdict.ok && verdict.reason && usableReason(verdict.reason, ruleSet)) {
+        const reason = `plain-english ${request.channel} check:\n${verdict.reason}\n\nFull ruleset: https://github.com/nordscope-fi/plain-english/blob/main/docs/writing-style.md`;
         decision = {
           ...decision,
           allow: event === "post",
           decision: event === "post" ? "allow" : ruleSet.failOn === "never" ? "ask" : "deny",
-          reason: verdict.reason,
-          advisory: verdict.reason,
+          reason,
+          advisory: reason,
         };
         break;
       }
