@@ -6,11 +6,11 @@ The plugin is a mod: TypeScript functions Claude Code runs on its own events. Th
 
 ## Install
 
-Install it from the Claude plugin directory. It is also in this repository's own marketplace, `nordscope-fi/plain-english`, for Claude Code 2.1.293 or later: open `/plugin`, add that marketplace, and choose `plain-english`.
+Install `plain-english` from this repository's marketplace, `nordscope-fi/plain-english`, with Claude Code 2.1.293 or later. Open `/plugin`, add the marketplace, and choose `plain-english`.
 
 The plugin carries the checker's core, bundled with its dependencies and the built-in ruleset, under `skills/plain-english/scripts/core/`. It sits inside the writing skill, so the mod and the skill share one copy. Installing it copies these files and nothing else. In Claude Code a check starts no program: the mod runs the checker inside Claude Code.
 
-Each [GitHub release](https://github.com/nordscope-fi/plain-english/releases) also carries a ZIP copy of this folder with checksums. The repository marketplace already supplies the plugin. An Anthropic directory listing requires a separate account-owner submission; the [release guide](https://github.com/nordscope-fi/plain-english/blob/main/docs/releasing.md#submit-the-directory-listing) contains the prepared details. The event checks described here target Claude Code.
+Each [GitHub release](https://github.com/nordscope-fi/plain-english/releases) also carries a ZIP copy of this folder with checksums. The repository marketplace already supplies the plugin. The latest recorded Anthropic directory status is "With a reviewer: Content policy review" for 1.17.4 on October 10, 2026. The owner can check the existing submission for its current result. The event checks described here target Claude Code. [Submission record](https://github.com/nordscope-fi/plain-english/issues/77#issuecomment-6101498173) · [Directory follow-up](https://github.com/nordscope-fi/plain-english/blob/main/docs/releasing.md#submit-the-directory-listing)
 
 ## What each Claude app gets
 

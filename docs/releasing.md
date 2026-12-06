@@ -83,7 +83,7 @@ The repository marketplace and Anthropic's directory are separate publication ro
 
 ### Submit the directory listing
 
-Use the signed-in account owner's [developer portal](https://claude.ai/directory/manage). Continue an existing submission if one exists; do not create a duplicate.
+Open the signed-in account owner's developer portal and continue the existing submission. The owner submitted 1.17.2 on October 10, 2026. The latest recorded status is 1.17.4, "With a reviewer: Content policy review", from the same day. Check that submission for the current result. [Developer portal](https://claude.ai/directory/manage) · [Recorded review status](https://github.com/nordscope-fi/plain-english/issues/77#issuecomment-6101498173)
 
 | Field | Prepared value |
 |---|---|
@@ -95,7 +95,9 @@ Use the signed-in account owner's [developer portal](https://claude.ai/directory
 | Licence | MIT |
 | Support | <https://github.com/nordscope-fi/plain-english/issues> |
 
-For the data-handling disclosure: pattern checks run locally. Optional model checks send the proposed document, or a reply and the user's last question, through the configured Claude service and account. Code and quotes inside a document can be included. Excluded paths are skipped. Model checks can be disabled. Local model sessions are not persisted; provider retention follows the account's settings. Temporary control files contain identifiers and counters, and recent findings stay in session memory. Optional maintainer measurements retain usage and reported price estimates, without source prose. The [plugin README](../integrations/claude-code-plugin/README.md#what-it-reads-writes-and-sends) describes these controls.
+The directory disclosure should describe the shipped mod. Pattern checks run inside Claude Code. Optional model checks ask the session's configured model through Claude Code, with the user's account. They can receive the complete proposed document, including code, quotations and personal data, or a reply and its last question. Excluded paths and paths outside the project are skipped before these calls. Set `modelChecks: false` to disable them.
+
+Each extra check is one request with no conversation history. The host conversation follows Claude Code's normal storage behavior, and provider retention follows the account and provider settings. The mod starts no program and makes no other network call. Recent findings, turn identifiers and counters stay in session memory. It writes only a project-config exception after the person approves and confirms it. [Plugin data handling](../integrations/claude-code-plugin/README.md#what-it-reads-writes-and-sends)
 
 The owner must review the portal's account permissions and compliance acknowledgments. Do not pre-answer them from this checklist. The current event-checking mod targets Claude Code; do not promise equivalent enforcement in Claude chat or Cowork. The directory is also separate from the official Claude Code marketplace. These distinctions follow [Anthropic's publishing guide](https://code.claude.com/docs/en/plugins/publish), [submission guide](https://claude.com/docs/plugins/submit) and [platform support table](https://claude.com/docs/plugins/platform-support).
 
