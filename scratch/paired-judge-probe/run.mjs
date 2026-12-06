@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const plugin = dirname(fileURLToPath(import.meta.url));
-const output = '/private/tmp/pe-live-judge-results';
+const output = resolve(plugin, 'results');
 const cwd = resolve(output, 'workspace');
 mkdirSync(cwd, { recursive: true });
 const fixture = JSON.parse(readFileSync(resolve(plugin, 'fixture.ts'), 'utf8').replace(/^export default /, '').replace(/;\s*$/, ''));
