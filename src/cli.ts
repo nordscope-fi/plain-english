@@ -53,6 +53,7 @@ function parseArgs(argv: string[]): Args {
     if (a.startsWith("--")) {
       if (a === "--source-prose") { flags["source-prose"] = true; continue; }
       if (a === "--paths-from-stdin") { flags["paths-from-stdin"] = true; continue; }
+      if (a === "--show-suppressed") { flags["show-suppressed"] = true; continue; }
       const eq = a.indexOf("=");
       if (eq > 0) flags[a.slice(2, eq)] = a.slice(eq + 1);
       else {
