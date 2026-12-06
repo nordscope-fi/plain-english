@@ -115,6 +115,21 @@ The native Claude plugin also adds declared project vocabulary and loaded writin
 Agent support for that check varies. [The agent guide](docs/agents.md) records what each
 integration can run.
 
+To ask for the model check during a document scan, run:
+
+```bash
+npx plain-english lint draft.md --model
+```
+
+`--model` submits the selected Markdown draft, including code examples and quoted
+context, through your installed Claude CLI and account. It makes no model call unless
+you supply the flag, and `modelChecks: false` still disables it. Excluded files,
+reference guides and files with a whole-file waiver are skipped before submission.
+It accepts Markdown paths or Markdown on standard input. Chat transcripts and
+source-prose scans cannot use the flag. Model findings follow the usual output
+format and `--fail-on` threshold. An unavailable check prints a notice and leaves
+the pattern results in force.
+
 ## What it ignores
 
 The scanner removes code, frontmatter, blockquotes, link targets, and tables before it
