@@ -17,7 +17,7 @@ let root: string;
 beforeEach(() => { root = mkdtempSync(resolve(tmpdir(), "pe-antigravity-")); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
-const bad = "We leverage this.";
+const bad = "The cache failed — retry.";
 const strict = compile({ ...loadDefault(), failOn: "error" });
 const advisory = compile({ ...loadDefault(), failOn: "never" });
 const SQLite = (() => {
@@ -107,7 +107,7 @@ describe("Antigravity native tool hooks", () => {
       const decision = decide(event, "docs", { projectDir: root, ruleSet });
       const output = JSON.parse(antigravity.emit(decision, "pre").stdout);
       expect(output.decision).toBe(expected);
-      expect(output.reason).toContain("leverage");
+      expect(output.reason).toContain("em-dash");
     }
   });
 
@@ -126,7 +126,7 @@ describe("Antigravity native tool hooks", () => {
       const payload = call("call_mcp_tool", { ServerName: "audit", ToolName, Arguments });
       const decision = decide(antigravity.parse(payload), "issue", { projectDir: root, ruleSet: strict });
       expect(decision.allow).toBe(false);
-      expect(decision.reason).toContain("leverage");
+      expect(decision.reason).toContain("em-dash");
     }
     for (const ToolName of ["search_issues", "save_file", "save_issue_preview"]) {
       const payload = call("call_mcp_tool", { ServerName: "audit", ToolName, Arguments: { title: bad } });

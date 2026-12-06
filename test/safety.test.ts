@@ -111,26 +111,26 @@ describe("allow suppresses a real finding on the line", () => {
   const base = compile(loadDefault());
 
   it("a bare rule fires without an allow entry", () => {
-    expect(lintText("We leverage the cache.", base).errorCount).toBe(1);
+    expect(lintText("We leverage the cache.", base).warnCount).toBe(1);
   });
 
   // This is the bug: `allow` used to be tested against the matched term only,
   // so a phrase entry could never match and the shipped example was inert.
   it("a phrase allow entry suppresses it", () => {
     const set = compile({ ...loadDefault(), allow: ["leverage the cache"] });
-    expect(lintText("We leverage the cache.", set).errorCount).toBe(0);
+    expect(lintText("We leverage the cache.", set).warnCount).toBe(0);
   });
 
   it("a vocabulary allow entry suppresses findings on the same line", () => {
     const set = compile({ ...loadDefault(), allow: ["\\bMRR\\b"] });
-    expect(lintText("MRR grew after we leverage the new plan.", set).errorCount).toBe(0);
+    expect(lintText("MRR grew after we leverage the new plan.", set).warnCount).toBe(0);
     // A line without the vocabulary term is still checked.
-    expect(lintText("We leverage the new plan.", set).errorCount).toBe(1);
+    expect(lintText("We leverage the new plan.", set).warnCount).toBe(1);
   });
 
   it("an allow entry matching the term itself still works", () => {
     const set = compile({ ...loadDefault(), allow: ["\\bleverage\\b"] });
-    expect(lintText("We leverage the cache.", set).errorCount).toBe(0);
+    expect(lintText("We leverage the cache.", set).warnCount).toBe(0);
   });
 });
 

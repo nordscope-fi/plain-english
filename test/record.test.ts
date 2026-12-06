@@ -5,7 +5,8 @@ import { resolve } from "node:path";
 import { buildCapture, record } from "../src/record.ts";
 import { decide } from "../src/adapters/hook.ts";
 import { byId } from "../src/agents/registry.ts";
-import { compile, loadDefault } from "../src/rules.ts";
+import { compile } from "../src/rules.ts";
+import { fixtureRules } from "./fixture-rules.ts";
 
 /**
  * Several adapters were written from vendor documentation, and the
@@ -16,7 +17,7 @@ import { compile, loadDefault } from "../src/rules.ts";
  * and it must never leak: a payload carries the whole text somebody was about
  * to write, from whatever repository they were in.
  */
-const ruleSet = compile({ ...loadDefault(), failOn: "never" });
+const ruleSet = compile({ ...fixtureRules(), failOn: "never" });
 const cursor = byId("cursor")!;
 
 function inTmp<T>(fn: (dir: string) => T): T {

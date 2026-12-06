@@ -229,7 +229,7 @@ describe("the docs command hook judges below the size threshold and skips above 
     const banned = runHook(payload("We leverage a seamless paradigm shift.\n"), {
       withClaude: false,
     });
-    expect(banned.stdout).toContain("leverage");
+    expect(banned.stdout).toContain("em-dash");
   });
 });
 

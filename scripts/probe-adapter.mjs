@@ -39,7 +39,7 @@ function probe(name, payload, channel, want, wantRule, agent = "claude-code") {
 
 writeFileSync(
   resolve(T, "msg.txt"),
-  "fix: retry window\n\nLet us delve into why the first attempt failed.\n",
+  "fix: retry window\n\nThe first attempt failed — retry.\n",
 );
 writeFileSync(resolve(T, "body.md"), `## Summary\n\nFixes the window ${EM} wrong unit.\n`);
 
@@ -71,7 +71,7 @@ probe("markdown file outside the project dir", {
 
 probe("message file passed with -F", {
   tool_name: "Bash", tool_input: { command: commitCmd },
-}, "github", "deny", "delve");
+}, "github", "deny", "em-dash");
 
 probe("body file passed with --body-file", {
   tool_name: "Bash", tool_input: { command: prCmd },
@@ -82,8 +82,8 @@ probe("read-only gh command", {
 }, "github", "allow");
 
 probe("inline -m message", {
-  tool_name: "Bash", tool_input: { command: `git commit -m "Furthermore, fix the cache"` },
-}, "github", "deny", "furthermore");
+  tool_name: "Bash", tool_input: { command: `git commit -m "Fix the cache ${EM} retry"` },
+}, "github", "deny", "em-dash");
 
 probe("em dash in an issue title", {
   tool_name: "mcp__linear__save_issue",

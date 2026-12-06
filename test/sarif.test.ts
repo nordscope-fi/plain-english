@@ -85,7 +85,7 @@ describe("results", () => {
 
 describe("severity maps onto SARIF's two levels", () => {
   it("a blocking rule is an error", () => {
-    const log = sarifFor(resolve(ROOT, "x.md"), "We leverage this.");
+    const log = sarifFor(resolve(ROOT, "x.md"), "The cache failed — retry.");
     expect(log.runs[0].results[0].level).toBe("error");
   });
 

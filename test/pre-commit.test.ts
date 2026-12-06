@@ -32,7 +32,7 @@ describe("pre-commit Git-source installation", () => {
       const [command, ...args] = hook.entry.split(/\s+/);
       expect(command).toBe("plain-english-pre-commit");
       const path = hook.stages?.includes("commit-msg") ? ".git/COMMIT_EDITMSG" : "notes.md";
-      for (const [text, status] of [["We leverage this approach.", 1], ["The cache expires hourly.", 0]] as const) {
+      for (const [text, status] of [["The cache failed — retry.", 1], ["The cache expires hourly.", 0]] as const) {
         writeFileSync(resolve(project, path), text);
         const out = spawnSync(process.execPath, [resolve(root, "package", pkg.bin[command!]), ...args, path], {
           cwd: project, encoding: "utf8", env: { ...process.env, PLAIN_ENGLISH_CHAT_JUDGE: "1" },
