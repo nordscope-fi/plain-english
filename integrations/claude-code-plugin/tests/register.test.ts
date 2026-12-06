@@ -14,8 +14,11 @@ const PLUGIN = decodeURIComponent(new URL('..', import.meta.url).pathname).repla
 
 const USAGE = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
 
-/** A project whose rules refuse rather than ask. */
-const STRICT = 'version: 1\nextends: default\nfailOn: error\n'
+const WORD_RULES = 'rules:\n  - id: furthermore\n    severity: error\n  - id: leverage\n    severity: error\n'
+
+/** Explicit tiers for approval and refusal scenarios using the same words. */
+const STRICT = 'version: 1\nextends: default\nfailOn: error\n' + WORD_RULES
+const ADVISORY = 'version: 1\nextends: default\nfailOn: never\n' + WORD_RULES
 
 /**
  * A project on a fake disk, as the mod's `$.fs` calls see it. The mod runs the
@@ -121,6 +124,14 @@ describe('register', () => {
     expect(result.deny).toContain('"Furthermore" (furthermore)')
   })
 
+  test('a Markdown write without project config refuses an error and asks no question', async ($, on) => {
+    project(on)
+    const asked = dialog(on, () => undefined)
+    const result = await $.tool.call({ tool: 'Write', file_path: '/repo/docs/a.md', content: 'The build failed — retry.' })
+    expect(result.deny).toContain('"—" (em-dash)')
+    expect(asked).toEqual([])
+  })
+
   test('a source file write never reaches the checker', async ($, on) => {
     const { reads } = project(on)
     on('tool.call', () => ({ result: 'written' }))
@@ -154,7 +165,7 @@ describe('register', () => {
   })
 
   test('an advisory finding asks the person in their own terms and saves on yes', async ($, on) => {
-    project(on)
+    project(on, { '.plain-english.yml': ADVISORY })
     const asked = dialog(on, () => 'Save it as it is')
     const result = await $.tool.call({ tool: 'Write', file_path: '/repo/docs/guide.md', content: 'Furthermore, we leverage the cache.' })
     expect(result.deny).toBeUndefined()
@@ -171,7 +182,7 @@ describe('register', () => {
   })
 
   test('a refusal in the dialog denies the write with the guidance for the model', async ($, on) => {
-    project(on)
+    project(on, { '.plain-english.yml': ADVISORY })
     const asked = dialog(on, () => 'Refuse so Claude rewrites', 'committed')
     const result = await $.tool.call({ tool: 'Bash', command: 'git commit -m "Furthermore, we leverage the cache"' })
     expect(String(asked[0]?.['question'])).toContain('the commit message')
@@ -181,7 +192,7 @@ describe('register', () => {
   })
 
   test('a dialog nobody can answer refuses', async ($, on) => {
-    project(on)
+    project(on, { '.plain-english.yml': ADVISORY })
     on('tool.call', ($, e) => e.tool === 'AskUserQuestion' ? { deny: 'no one to ask' } : { result: 'written' })
     const result = await $.tool.call({ tool: 'Write', file_path: '/repo/a.md', content: 'Furthermore, the build is slow.' })
     expect(result.deny).toContain('Furthermore')
@@ -191,7 +202,7 @@ describe('register', () => {
   // Issue #116: on 2.1.294 a typed answer resolves `$.ui.ask` to the typed
   // text, while "Chat about this" and Esc both reject the same way.
   test('a typed answer to the write approval reaches the model as the person\'s words', async ($, on) => {
-    project(on)
+    project(on, { '.plain-english.yml': ADVISORY })
     dialog(on, () => 'Keep it, the quote is from the customer')
     const result = await $.tool.call({ tool: 'Write', file_path: '/repo/a.md', content: 'Furthermore, the build is slow.' })
     expect(result.deny).toContain('The user answered instead of choosing: "Keep it, the quote is from the customer"')
@@ -205,7 +216,8 @@ describe('register', () => {
     const asked = model(on, '{"ok": false, "reason": "Lead with the point."}')
     on('tool.call', () => ({ result: 'written' }))
     const result = await $.tool.call({ tool: 'Write', file_path: '/repo/docs/a.md', content: 'The cache holds parsed results for an hour.' })
-    expect(result.deny).toBe('Lead with the point.')
+    expect(result.deny).toContain('plain-english docs check:')
+    expect(result.deny).toContain('Lead with the point.')
     expect(asked).toHaveLength(1)
     expect(asked[0]!.model).toBe('claude-test')
     expect(asked[0]!.prompt).toContain('The cache holds parsed results for an hour.')
@@ -245,7 +257,7 @@ describe('register', () => {
   })
 
   test('a reply the rules block holds the turn with the reason', async ($, on) => {
-    project(on)
+    project(on, { '.plain-english.yml': STRICT })
     let reachedSettings = false
     on('classic.Stop', () => { reachedSettings = true; return {} })
     const result = await $.classic.Stop({ stop_hook_active: false, cwd: '/repo', last_assistant_message: 'Furthermore, we leverage the cache.' })
@@ -267,7 +279,7 @@ describe('register', () => {
   // it as U+FFFD. The engine does not draw a mod's block reason to the person,
   // so this row is all they see of a held reply.
   test('a held reply is reported in one transcript row, with the full reason kept for the model', async ($, on) => {
-    project(on)
+    project(on, { '.plain-english.yml': STRICT })
     const logged = rows(on)
     on('classic.Stop', () => ({}))
     const result = await $.classic.Stop({ stop_hook_active: false, cwd: '/repo', last_assistant_message: 'Furthermore, we leverage the cache.' })
@@ -276,7 +288,7 @@ describe('register', () => {
   })
 
   test('advice on an allowed reply is one transcript row', async ($, on) => {
-    project(on, { '.plain-english.yml': 'version: 1\nextends: default\nchat:\n  failOn: never\n' })
+    project(on, { '.plain-english.yml': 'version: 1\nextends: default\nchat:\n  failOn: never\n' + WORD_RULES })
     model(on)
     const logged = rows(on)
     let reachedSettings = false
@@ -314,7 +326,7 @@ describe('register', () => {
   })
 
   test('approval refuses to shadow an inherited configuration and asks nothing', async ($, on) => {
-    const { writes } = project(on, { '/repo/.plain-english.yml': 'version: 1\nextends: default\n' }, '/repo/sub')
+    const { writes } = project(on, { '/repo/.plain-english.yml': STRICT }, '/repo/sub')
     const asked = dialog(on, question => question.includes('project-wide') ? 'Approve for this project' : undefined)
     await $.tool.call({ tool: 'Write', file_path: '/repo/sub/a.md', content: 'Furthermore, the build is slow.' })
     asked.length = 0
@@ -328,7 +340,7 @@ describe('register', () => {
   })
 
   test('term approval requires a reason and confirmation, then saves a scoped exception', async ($, on) => {
-    const { writes } = project(on, {}, PLUGIN)
+    const { writes } = project(on, { '.plain-english.yml': STRICT }, PLUGIN)
     const asked = dialog(on, question => question.includes('project-wide') ? 'Approve for this project' : undefined)
     await $.tool.call({ tool: 'Write', file_path: `${PLUGIN}/a.md`, content: 'Furthermore, the build is slow.' })
     asked.length = 0
@@ -348,7 +360,7 @@ describe('register', () => {
   })
 
   test('approval writes nothing when the configuration changed after the check', async ($, on) => {
-    const { disk, writes } = project(on, { '.plain-english.yml': 'version: 1\nextends: default\n' }, PLUGIN)
+    const { disk, writes } = project(on, { '.plain-english.yml': STRICT }, PLUGIN)
     dialog(on, question => {
       if (!question.includes('project-wide')) return undefined
       disk.set(`${PLUGIN}/.plain-english.yml`, 'version: 1\nextends: default\nexclude: ["drafts/**"]\n')
@@ -386,7 +398,7 @@ describe('register', () => {
   })
 
   test('review also shows a refused reply without offering a one-time write bypass', async ($, on) => {
-    project(on)
+    project(on, { '.plain-english.yml': STRICT })
     on('classic.Stop', () => ({}))
     await $.classic.Stop({ stop_hook_active: false, cwd: '/repo', last_assistant_message: 'Furthermore, we leverage the cache.' })
     const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
@@ -410,7 +422,7 @@ describe('register', () => {
   })
 
   test('a scoped comment is copied only after a valid reason is supplied', async ($, on) => {
-    project(on)
+    project(on, { '.plain-english.yml': STRICT })
     dialog(on, () => undefined)
     let copied = ''
     on('ui.copy', ($, e) => { copied = e.text; return { value: { isCopied: true } } })
@@ -425,7 +437,7 @@ describe('register', () => {
   })
 
   test('keeping once permits only the identical advisory write and consumes approval', async ($, on) => {
-    project(on)
+    project(on, { '.plain-english.yml': ADVISORY })
     dialog(on, () => undefined)
     const call = { tool: 'Write', file_path: '/repo/a.md', content: 'Furthermore, the build is slow.' }
     await $.tool.call(call)
@@ -439,7 +451,7 @@ describe('register', () => {
   })
 
   test('review opens a pane containing the current quoted findings', async ($, on) => {
-    project(on)
+    project(on, { '.plain-english.yml': ADVISORY })
     on('tool.call', () => ({ deny: 'no one to ask' }))
     let opened = ''
     on('ui.open', ($, e) => { opened = e.id; return { value: { isPlaced: true } } })
@@ -453,7 +465,7 @@ describe('register', () => {
   })
 
   test('repair mode gives one rewrite attempt, then asks on repeat', async ($, on) => {
-    project(on)
+    project(on, { '.plain-english.yml': ADVISORY })
     const asked = dialog(on, () => 'Save it as it is')
     await $.command.run({ command: 'plain-english', args: 'repair on' })
     const call = { tool: 'Write', file_path: '/repo/a.md', content: 'Furthermore, the build is slow.' }
@@ -521,7 +533,7 @@ describe('register', () => {
   })
 
   test('approval saves nothing when Claude Code works in another folder', async ($, on) => {
-    const { writes } = project(on)
+    const { writes } = project(on, { '.plain-english.yml': STRICT })
     const asked = dialog(on, question => question.includes('project-wide') ? 'Approve for this project' : undefined)
     await $.tool.call({ tool: 'Write', file_path: '/repo/a.md', content: 'Furthermore, the build is slow.' })
     asked.length = 0
