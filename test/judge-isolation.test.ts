@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { byId } from "../src/agents/registry.ts";
 import { claudeCodeChat } from "../src/chat/claude-code.ts";
 import { hookCheck } from "../src/hook-check.ts";
+import { runJudge } from "../src/adapters/judge.ts";
 import { nodeIo } from "../src/node-io.ts";
 import { compile, loadDefault } from "../src/rules.ts";
 import { renderPrompts } from "../src/render.ts";
@@ -16,6 +17,15 @@ afterEach(() => {
 });
 
 describe("judge session isolation", () => {
+  it("marks the prompt sent to a standalone judge", () => {
+    expect(runJudge("A synthetic reply.", {
+      prompt: "Check this draft: $ARGUMENTS",
+      command: process.execPath,
+      args: ["-e", 'process.stdout.write(JSON.stringify({ok: process.argv[1].startsWith("PLAIN_ENGLISH_CHAT_JUDGE\\n")}));'],
+      env: {},
+    })).toEqual({ ok: true });
+  });
+
   it.each(["chat", "docs"] as const)("skips the %s hook inside a standalone judge", (channel) => {
     const dir = mkdtempSync(resolve(tmpdir(), "pe-judge-hook-"));
     dirs.push(dir);
