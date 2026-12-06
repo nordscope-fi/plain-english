@@ -119,6 +119,13 @@ describe("the plugin's hook files as the directory reads them", () => {
     }
   });
 
+  it("points feedback at the installed ruleset", () => {
+    const path = "skills/plain-english/scripts/core/default-rules.mjs";
+    const bundled = coreFiles().map((file) => readFileSync(resolve(PLUGIN, file), "utf8")).join("\n");
+    expect(bundled).toContain(`Full ruleset: ${path}`);
+    expect(existsSync(resolve(PLUGIN, path))).toBe(true);
+  });
+
   // Held on 0d90eaa: with no web address left, the directory named the
   // checker's `host` field (the mod's model answers) as the way out, and
   // paired it with the parsers' `token` variables. Nothing in the plugin names

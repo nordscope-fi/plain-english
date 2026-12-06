@@ -805,10 +805,7 @@ describe("mistral vibe", () => {
     });
   });
 
-  it("does not self-name in the reason, because Vibe prefixes it already", () => {
-    // Vibe wraps a pre_tool denial as `Tool 'X' was denied by hook 'Y': reason`
-    // and prefixes hook-end content with `[hook-name]`. A reason that opened
-    // with "plain-english:" would read as "hook 'plain-english': plain-english:".
+  it("identifies the checker and channel in a Vibe denial", () => {
     inTmp((dir) => {
       const vibe = byId("vibe")!;
       const d = decide(vibe.parse(vibeWrite(dir)), "docs", {
@@ -816,7 +813,7 @@ describe("mistral vibe", () => {
         ruleSet: compile({ ...fixtureRules(), failOn: "error" }),
       });
       const out = JSON.parse(vibe.emit(d, "pre").stdout);
-      expect(out.reason.startsWith("plain-english")).toBe(false);
+      expect(out.reason.startsWith("plain-english docs check:\n")).toBe(true);
     });
   });
 
