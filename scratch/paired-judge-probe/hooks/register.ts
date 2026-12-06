@@ -1,5 +1,5 @@
 import type { Register } from 'claude-code'
-import fixture from '../fixture.mjs'
+import fixture from '../fixture'
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
