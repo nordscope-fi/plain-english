@@ -565,17 +565,20 @@ export function pluginRuleset(text) {
 const FAULT_EVAL = /^\s*eval: create\(EvalError\),\n/m;
 
 /**
- * Web addresses the plugin's checker carries but never uses. The Claude
+ * Web addresses the plugin never requests. The Claude
  * directory pairs any address in a file with any word it reads as a key, such
  * as the YAML and Markdown parsers' own `key` and `token` variables. The
  * Markdown parser prefixes a bare `www.` link with `http://` to build an
  * address the checker never reads; the checker only needs to know the text is
  * a link. Each built-in rule's default source is the design notes, which the
- * plugin never shows, so its copy names them by path. The CLI keeps both.
+ * plugin never shows, so its copy names them by path. Feedback points at the
+ * installed ruleset. The CLI keeps the published addresses.
  */
 const UNUSED_ADDRESSES = [
   { file: /[\\/]mdast-util-gfm-autolink-literal[\\/]lib[\\/]index\.js$/, from: /'http:\/\/'/g, to: "''", count: 2 },
   { file: /[\\/]src[\\/]rules\.ts$/, from: /"https:\/\/github\.com\/nordscope-fi\/plain-english\/blob\/main\/docs\/design-rationale\.md"/g, to: '"docs/design-rationale.md"', count: 1 },
+  { file: /[\\/]src[\\/]adapters[\\/]hook\.ts$/, from: /https:\/\/github\.com\/nordscope-fi\/plain-english\/blob\/main\/docs\/writing-style\.md/g, to: "skills/plain-english/scripts/core/default-rules.mjs", count: 1 },
+  { file: /[\\/]src[\\/]hook-check\.ts$/, from: /https:\/\/github\.com\/nordscope-fi\/plain-english\/blob\/main\/docs\/writing-style\.md/g, to: "skills/plain-english/scripts/core/default-rules.mjs", count: 1 },
 ];
 
 const pluginCore = { name: "plugin-core", setup(b) {

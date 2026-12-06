@@ -169,9 +169,7 @@ export const vibe: AgentProfile = {
       return { stdout: "", exitCode: 0 };
     }
 
-    // Vibe wraps this as `Tool 'X' was denied by hook 'Y': {reason}` before the
-    // model sees it, and prefixes UI content with `[hook-name]`. So the reason
-    // must not name this package, or it reads twice.
+    // Vibe adds tool metadata around the checker's source and channel label.
     return {
       stdout: JSON.stringify({ decision: "deny", reason: decision.reason }),
       exitCode: 0,
