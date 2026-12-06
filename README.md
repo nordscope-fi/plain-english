@@ -25,6 +25,13 @@ rewrite. Set `failOn: never` in the project config to make Markdown writes advis
 See [the plugin guide](integrations/claude-code-plugin/README.md) for configuration and
 supported checks. For another agent, see [the setup below](#add-it-to-a-coding-agent).
 
+## Use in Claude apps and Cowork
+
+Find **Plain English** in Claude’s [plugin directory](https://claude.ai/plugins)
+and enable it. Ask Claude to use the plain-english skill when drafting or
+reviewing prose. The directory edition provides writing guidance. The Claude
+Code marketplace install above provides automatic checks.
+
 ## A real draft, checked before it was saved
 
 Claude Code drafted a pull request description. The plugin caught an abbreviation used
