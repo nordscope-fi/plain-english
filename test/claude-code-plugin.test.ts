@@ -735,6 +735,9 @@ describe("the text-only Claude directory edition", () => {
     expect(existsSync(directory)).toBe(true);
     const skill = readFileSync(resolve(directory, "skills/plain-english/SKILL.md"), "utf8");
     expect(skill).toContain("This skill provides writing instructions.");
+    const punctuation = resolveRuleSet().rules.find((rule) => rule.id === "em-dash");
+    expect(punctuation?.message).toBeTruthy();
+    expect(skill).toContain(punctuation!.message);
     expect(skill).not.toMatch(/scripts\/check\.mjs|CLAUDE_SKILL_DIR|^\s*(?:[-*]\s+)?(?:run|execute|invoke)\s+(?:the\s+)?(?:script|checker|linter)\b/im);
     const guidance = readFileSync(resolve(ROOT, "integrations/claude-code/output-styles/plain-english.md"), "utf8")
       .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "")
