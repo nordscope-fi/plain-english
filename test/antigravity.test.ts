@@ -17,7 +17,7 @@ let root: string;
 beforeEach(() => { root = mkdtempSync(resolve(tmpdir(), "pe-antigravity-")); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
-const bad = "We leverage this.";
+const bad = "The cache failed — retry.";
 const strict = compile({ ...loadDefault(), failOn: "error" });
 const advisory = compile({ ...loadDefault(), failOn: "never" });
 const SQLite = (() => {
@@ -35,7 +35,7 @@ describe("Antigravity native tool hooks", () => {
     init({ root, agents: [antigravity] });
     mkdirSync(resolve(root, "node_modules"));
     symlinkSync(repository, resolve(root, "node_modules/plain-english"), "junction");
-    writeFileSync(resolve(root, ".plain-english.yml"), "version: 1\nextends: default\nfailOn: error\nchat:\n  failOn: error\n");
+    writeFileSync(resolve(root, ".plain-english.yml"), "version: 1\nextends: default\nmodelChecks: false\nfailOn: error\nchat:\n  failOn: error\n");
     const transcriptPath = resolve(root, "transcript_full.jsonl");
     writeFileSync(transcriptPath, JSON.stringify({ step_index: 1, type: "PLANNER_RESPONSE", source: "MODEL", status: "DONE", content: bad }));
     const hooks = JSON.parse(readFileSync(resolve(root, ".agents/hooks.json"), "utf8"));
@@ -45,7 +45,7 @@ describe("Antigravity native tool hooks", () => {
     ] as const) {
       const result = spawnSync(command, {
         cwd: resolve(root, ".agents"), input: JSON.stringify(payload), encoding: "utf8", shell: true,
-        env: { ...process.env, PLAIN_ENGLISH_CHAT_JUDGE: "1" },
+        env: { ...process.env, PLAIN_ENGLISH_CHAT_JUDGE: "0" },
       });
       expect(result.status, result.stderr).toBe(0);
       expect(JSON.parse(result.stdout).decision).toBe(expected);
@@ -107,7 +107,7 @@ describe("Antigravity native tool hooks", () => {
       const decision = decide(event, "docs", { projectDir: root, ruleSet });
       const output = JSON.parse(antigravity.emit(decision, "pre").stdout);
       expect(output.decision).toBe(expected);
-      expect(output.reason).toContain("leverage");
+      expect(output.reason).toContain("em-dash");
     }
   });
 
@@ -126,7 +126,7 @@ describe("Antigravity native tool hooks", () => {
       const payload = call("call_mcp_tool", { ServerName: "audit", ToolName, Arguments });
       const decision = decide(antigravity.parse(payload), "issue", { projectDir: root, ruleSet: strict });
       expect(decision.allow).toBe(false);
-      expect(decision.reason).toContain("leverage");
+      expect(decision.reason).toContain("em-dash");
     }
     for (const ToolName of ["search_issues", "save_file", "save_issue_preview"]) {
       const payload = call("call_mcp_tool", { ServerName: "audit", ToolName, Arguments: { title: bad } });

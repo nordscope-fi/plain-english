@@ -12,11 +12,12 @@ import {
   blankLine,
   classifyCharacter,
   combineExtensions,
+  decodeString,
   fromMarkdown,
   normalizeIdentifier,
   resolveAll,
   splice
-} from "./chunk-IKH6G3OL.mjs";
+} from "./chunk-E7KH52C5.mjs";
 import {
   affixSymbol,
   digitStart,
@@ -3089,7 +3090,7 @@ function parse2(text2) {
 function codeBlockSpans(tree) {
   const spans = [];
   walk(tree, (node) => {
-    if (node.type !== "code") return;
+    if (node.type !== "code" && node.type !== "inlineCode") return;
     const s = node.position?.start?.offset;
     const e = node.position?.end?.offset;
     if (s != null && e != null) spans.push({ start: s, end: e });
@@ -4195,9 +4196,46 @@ function parse3(text2) {
 function parseSentences(text2) {
   try {
     const mdast = parseMarkdown(text2);
-    return toNlcst(mdast, new VFile(text2), ParseEnglish, {
+    const starts = [];
+    const ends = [];
+    const escaped = /\\([!-/:-@[-`{-~])|&(?:#(?:\d{1,7}|x[\da-f]{1,6})|[\da-z]{1,31});/giy;
+    walk(mdast, (node) => {
+      if (node.type !== "text" || node.value === void 0) return;
+      const start = node.position?.start?.offset;
+      const end = node.position?.end?.offset;
+      if (start == null || end == null || text2.slice(start, end) === node.value) return;
+      let at = 0;
+      for (let raw = start; raw < end && at < node.value.length; ) {
+        escaped.lastIndex = raw;
+        const token = escaped.exec(text2);
+        const decoded = token ? token[1] ?? decodeString(token[0]) : text2[raw];
+        const width = token && decoded !== token[0] ? token[0].length : 1;
+        const value2 = width === 1 ? text2[raw] : decoded;
+        if (/\s/.test(value2) && value2 !== node.value[at]) {
+          raw += width;
+          continue;
+        }
+        for (let i = 0; i < value2.length; i++) {
+          starts[start + at + i] = raw;
+          ends[start + at + i + 1] = raw + width;
+        }
+        at += value2.length;
+        raw += width;
+      }
+    });
+    const tree = toNlcst(mdast, new VFile(text2), ParseEnglish, {
       ignore: ["blockquote"]
     });
+    walk(tree, (node) => {
+      const start = node.position?.start;
+      const end = node.position?.end;
+      if (start?.offset == null || end?.offset == null) return;
+      node.position = {
+        start: { ...start, offset: starts[start.offset] ?? start.offset },
+        end: { ...end, offset: ends[end.offset] ?? end.offset }
+      };
+    });
+    return tree;
   } catch {
     return null;
   }
@@ -4224,6 +4262,12 @@ var JARGON = /^(?:[A-Z][A-Z0-9]{2,}|[A-Z][a-z]+(?:[A-Z]\w*)+)$/;
 function jargonTerms(text2) {
   const tree = parse3(text2);
   if (!tree) return [];
+  const headings = [];
+  walk(parseMarkdown(text2), (node) => {
+    const start = node.position?.start?.offset;
+    const end = node.position?.end?.offset;
+    if (node.type === "heading" && start != null && end != null) headings.push({ start, end });
+  });
   const out = [];
   let index = -1;
   walk(tree, (sentence) => {
@@ -4236,6 +4280,7 @@ function jargonTerms(text2) {
       const start = word2.position?.start?.offset;
       const end = word2.position?.end?.offset;
       if (start == null || end == null) return;
+      if (headings.some((heading) => start >= heading.start && end <= heading.end)) return;
       out.push({ text: value2, start, end, sentence: index });
     });
   });
@@ -4320,7 +4365,7 @@ function asStringArray(v, where) {
     return x;
   });
 }
-var ALLOW_FIELDS =   new Set(["pattern", "rules", "semantic"]);
+var ALLOW_FIELDS =   new Set(["pattern", "rules", "semantic", "reason"]);
 function readProvenance(v, where) {
   if (v === void 0) return void 0;
   if (!v || typeof v !== "object" || Array.isArray(v)) throw new RuleError(`${where} must be a mapping`);
@@ -4365,6 +4410,10 @@ function readAllow(v) {
       throw new RuleError(`allow[${i}].pattern must be a string`);
     }
     const out = { pattern: e["pattern"] };
+    if (e["reason"] !== void 0) {
+      if (typeof e["reason"] !== "string") throw new RuleError(`allow[${i}].reason must be a string`);
+      out.reason = e["reason"];
+    }
     if (e["rules"] !== void 0) {
       out.rules = asStringArray(e["rules"], `allow[${i}].rules`);
     }
@@ -4426,6 +4475,7 @@ function readReadability(v) {
     "unglossed-term",
     "long-sentence",
     "unexplained-suppression",
+    "bold-led-list",
     "reply-length",
     "reader-load",
     "unreadable-ask",
@@ -5110,19 +5160,20 @@ function mergeChat(base, overlay) {
     limits: [...limits.values()]
   };
 }
-function loadConfig(path2, io = nodeIo) {
+function loadConfig(path2, io = nodeIo, fallback = "never") {
   const text2 = io.read(path2);
   if (text2 === void 0) throw new RuleError(`${path2}: no such file`);
   const raw = parseSet(text2, path2);
   const overlay = toRuleSet(raw);
   const ext = raw.extends;
-  let ruleset;
-  if (ext === void 0 || ext === "default") ruleset = merge(loadDefault(io), overlay);
+  let base;
+  if (ext === void 0 || ext === "default") base = { ...loadDefault(io), failOn: fallback };
   else {
     if (typeof ext !== "string") throw new RuleError(`${path2}: extends must be a string`);
     const basePath = io.path.isAbsolute(ext) ? ext : io.path.resolve(io.path.dirname(path2), ext);
-    ruleset = merge(loadConfig(basePath, io), overlay);
+    base = loadConfig(basePath, io, fallback);
   }
+  const ruleset = merge(base, { ...overlay, failOn: raw.failOn === void 0 ? base.failOn : overlay.failOn });
   if (ruleset.profile) {
     const profile = readWritingProfile(io.path.resolve(io.path.dirname(path2), ruleset.profile.file), io);
     if (profile) {
@@ -5136,18 +5187,18 @@ function loadConfig(path2, io = nodeIo) {
   }
   return ruleset;
 }
-function resolveRuleSet(from, io = nodeIo) {
+function resolveRuleSet(from, io = nodeIo, fallback = "never") {
   let dir = io.path.resolve(io.cwd, from);
   for (; ; ) {
     for (const name of [".plain-english.yml", ".plain-english.yaml"]) {
       const candidate = io.path.resolve(dir, name);
-      if (io.read(candidate) !== void 0) return compile(loadConfig(candidate, io));
+      if (io.read(candidate) !== void 0) return compile(loadConfig(candidate, io, fallback));
     }
     const parent = io.path.dirname(dir);
     if (parent === dir) break;
     dir = parent;
   }
-  return compile(loadDefault(io));
+  return compile({ ...loadDefault(io), failOn: fallback });
 }
 function compile(ruleset) {
   ruleset.families ??= [];

@@ -20,7 +20,8 @@ In a Claude Code session, version 2.1.293 or newer:
 /plugin install plain-english --marketplace nordscope-fi/plain-english
 ```
 
-The plugin runs checks automatically. With no project config, findings are advisory.
+The plugin checks writes automatically and refuses Markdown error findings so the agent can
+rewrite. Set `failOn: never` in the project config to make Markdown writes advisory.
 See [the plugin guide](integrations/claude-code-plugin/README.md) for configuration and
 supported checks. For another agent, see [the setup below](#add-it-to-a-coding-agent).
 
@@ -75,8 +76,9 @@ extends: default
 failOn: error
 ```
 
-Use `failOn: warn` to fail on warnings too. Use `failOn: never` to keep every run
-advisory.
+Use `failOn: warn` to fail on warnings too. File lint is advisory when this setting
+is omitted. Markdown hooks refuse errors by default. An explicit `failOn: never` makes
+Markdown writes advisory too.
 
 ## What it checks
 
@@ -113,6 +115,21 @@ The native Claude plugin also adds declared project vocabulary and loaded writin
 Agent support for that check varies. [The agent guide](docs/agents.md) records what each
 integration can run.
 
+To ask for the model check during a document scan, run:
+
+```bash
+npm run prose -- lint draft.md --model
+```
+
+`--model` submits the selected Markdown draft, including code examples and quoted
+context, through your installed Claude CLI and account. It makes no model call unless
+you supply the flag, and `modelChecks: false` still disables it. Excluded files,
+reference guides and files with a whole-file waiver are skipped before submission.
+It accepts Markdown paths or Markdown on standard input. Chat transcripts and
+source-prose scans cannot use the flag. Model findings follow the usual output
+format and `--fail-on` threshold. An unavailable check prints a notice and leaves
+the pattern results in force.
+
 ## What it ignores
 
 The scanner removes code, frontmatter, blockquotes, link targets, and tables before it
@@ -137,7 +154,9 @@ npm run prose -- init --agent codex
 The dry run shows the diff first.
 
 Supported names are `claude-code`, `copilot`, `codex`, `cursor`, `vibe`, `gemini`,
-`antigravity`, and `qwen`. Use `--agent all` to install every profile.
+`antigravity`, and `qwen`. Use `--agent all` to install every profile. Gemini CLI is
+retired for individual Google accounts. Its adapter supports API key authentication
+and licensed Code Assist accounts.
 
 The hooks can check file edits, commit and pull request text, issue text, and completed
 chat replies. Each agent exposes different hook events and trust controls. Read
@@ -160,7 +179,7 @@ pass `--paths-from-stdin` and give it one path per line on standard input.
 ### GitHub Actions
 
 ```yaml
-- uses: nordscope-fi/plain-english/integrations/github-action@v1.17.5
+- uses: nordscope-fi/plain-english/integrations/github-action@v2.0.0
   with:
     paths: docs README.md
     fail-on: error
@@ -177,7 +196,7 @@ If the repository already uses [pre-commit](https://pre-commit.com), add:
 ```yaml
 repos:
   - repo: https://github.com/nordscope-fi/plain-english
-    rev: v1.17.5
+    rev: v2.0.0
     hooks:
       - id: plain-english
       - id: plain-english-commit-msg

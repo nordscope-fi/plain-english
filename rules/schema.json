@@ -53,6 +53,7 @@
                   "$ref": "#/$defs/id"
                 }
               },
+              "reason": { "$ref": "#/$defs/reason" },
               "semantic": {
                 "description": "Also declare these words to the prompt-based layer, which reads no config of its own.",
                 "type": "boolean",
@@ -116,6 +117,7 @@
               "unglossed-term",
               "long-sentence",
               "unexplained-suppression",
+              "bold-led-list",
               "reply-length",
               "reader-load",
               "unreadable-ask",
@@ -474,6 +476,7 @@
                   "unglossed-term",
                   "long-sentence",
                   "unexplained-suppression",
+                  "bold-led-list",
                   "reply-length",
                   "reader-load",
                   "unreadable-ask",

@@ -21,7 +21,7 @@ assert.ok(Object.keys(sourceProse).length > 0, "The source-prose export loads");
 const fixture = mkdtempSync(resolve(tmpdir(), "plain-english-runtime-"));
 
 try {
-  writeFileSync(resolve(fixture, ".plain-english.yml"), "version: 1\nextends: default\nfailOn: error\nmodelChecks: false\n");
+  writeFileSync(resolve(fixture, ".plain-english.yml"), "version: 1\nextends: default\nfailOn: error\nmodelChecks: false\nrules:\n  - id: leverage\n    severity: error\n");
   const clean = "- Keep the cable dry.\n  - Connect the plug.\n\n```txt\nWe leverage this.\n```\n\n> We leverage this.\n";
   const bad = "The cache expires hourly.\n\nWe leverage this.\n";
   assert.equal(lint(clean, fixture).errorCount, 0, "List prose survives, code and quotes stay masked");

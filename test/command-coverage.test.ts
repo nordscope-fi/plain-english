@@ -6,9 +6,10 @@ import { vibe } from "../src/agents/vibe.ts";
 import { claudeCode } from "../src/agents/claude-code.ts";
 import { decide, extractFromBash } from "../src/adapters/hook.ts";
 import { publishingCommands } from "../src/shell.ts";
-import { compile, loadDefault } from "../src/rules.ts";
+import { compile } from "../src/rules.ts";
+import { fixtureRules } from "./fixture-rules.ts";
 const dirs: string[] = [];
-const rules = compile({ ...loadDefault(), failOn: "error" });
+const rules = compile({ ...fixtureRules(), failOn: "error" });
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 describe("shared shell coverage", () => {
   it("preserves attached network message-file paths", () => {
@@ -91,7 +92,7 @@ describe("shared shell coverage", () => {
   it("preserves exclusions after a directory change", () => {
     const dir = mkdtempSync(resolve(tmpdir(), "pe-command-exclude-")); dirs.push(dir);
     mkdirSync(resolve(dir, "nested"));
-    const scoped = compile({ ...loadDefault(), failOn: "error", exclude: ["nested/secret.md"] });
+    const scoped = compile({ ...fixtureRules(), failOn: "error", exclude: ["nested/secret.md"] });
     const event = { tool: "bash" as const, cwd: dir, input: { command: "cd nested && printf '%s\\n' 'We leverage this.' > secret.md" } };
     expect(decide(event, "github", { projectDir: dir, ruleSet: scoped }).decision).toBe("allow");
     expect(decide(event, "github", { projectDir: dir, ruleSet: rules }).decision).toBe("deny");

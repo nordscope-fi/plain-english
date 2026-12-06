@@ -92,6 +92,22 @@ describe("the offline hook runner", () => {
     expect(result.status).toBe(23);
   });
 
+  posixIt("reports when it runs the global command", () => {
+    const { root, runner } = project("");
+    rmSync(resolve(root, "dist"), { recursive: true });
+    const bin = resolve(root, "bin");
+    mkdirSync(bin);
+    writeFileSync(resolve(bin, "plain-english"), "#!/bin/sh\nexit 23\n", { mode: 0o755 });
+
+    const result = spawnSync(process.execPath, [runner], {
+      cwd: root,
+      env: { ...process.env, PATH: bin },
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(23);
+    expect(result.stderr).toContain("used the global plain-english command");
+  });
+
   it("still fails open when no command can be resolved", () => {
     const root = mkdtempSync(resolve(tmpdir(), "plain-english-runner-empty-"));
     roots.push(root);

@@ -50,7 +50,7 @@ it.each([
   }
 });
 function hook(agent: string, payload: object, cwd = root) {
-  const env = { ...process.env, PLAIN_ENGLISH_CHAT_JUDGE: "1", PLAIN_ENGLISH_VIBE_JUDGE: "0" };
+  const env = { ...process.env, PLAIN_ENGLISH_CHAT_JUDGE: "0", PLAIN_ENGLISH_VIBE_JUDGE: "0" };
   delete env["CLAUDE_PROJECT_DIR"];
   const out = spawnSync(process.execPath, [CLI, "hook", "chat", "--agent", agent], {
     cwd, env, input: JSON.stringify(payload), encoding: "utf8",
@@ -202,6 +202,9 @@ describe("effective refusal remedies", () => {
     const finding = lintText("We leverage this.", strict).findings.find((f) => f.ruleId === "leverage")!;
     for (const channel of ["chat", "github", "issue"] as const) {
       const reason = formatReason([finding], channel, undefined, "warn");
+      expect(reason).toMatch(new RegExp(`^plain-english ${channel} check:`));
+      expect(reason).toContain("https://github.com/nordscope-fi/plain-english/blob/main/docs/writing-style.md");
+      expect(reason).not.toContain("Full ruleset: docs/writing-style.md");
       expect(reason).not.toContain("disable-next-line");
       expect(reason).not.toContain("`exclude`");
       expect(reason).toContain("severity: off");

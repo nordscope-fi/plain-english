@@ -552,8 +552,8 @@ function unexplainedSuppressions(
 function isGlossed(text: string, start: number, end: number): boolean {
   // A wide window, so "OIDC stands for OpenID Connect" glosses OpenID too:
   // the expansion of an acronym is its definition, not fresh jargon.
-  const before = text.slice(Math.max(0, start - 60), start);
-  const after = text.slice(end, end + 40);
+  const before = text.slice(Math.max(0, start - 60), start).replace(/[*_]+$/, "");
+  const after = text.slice(end, end + 40).replace(/^[*_]+/, "");
   return (
     /\b(called|named|known as|termed|dubbed|abbreviated|short for|stands for|an acronym for)\s+[("'`]?$/i.test(before) ||
     /^[)"'`]?\s*(stands for|means|is short for)\b/i.test(after) ||
@@ -677,6 +677,24 @@ function readabilityFindings(
   };
 
   for (const rule of active) {
+    if (rule.kind === "bold-led-list") {
+      const prose = maskNonProse(text, { maskComments: true });
+      const proseLines = prose.split("\n");
+      for (const match of text.matchAll(/^[ \t]*(?:[-+*]|\d+[.)])[ \t]+\*\*[^*\n]+?(?:[.:]\*\*|\*\*[.:])[ \t]+(?=\S)/gm)) {
+        const start = match.index + match[0].indexOf("**");
+        const end = match.index + match[0].trimEnd().length;
+        if (!prose.slice(start, end).trim()) continue;
+        const { line } = locate(starts, start);
+        const allowed = allowedBy(ruleSet, rule.id, proseLines[line - 1] ?? "");
+        if (allowed) {
+          silenced.push({ pattern: allowed.entry.pattern, ruleId: rule.id, line });
+          continue;
+        }
+        add(rule, start, end);
+      }
+      continue;
+    }
+
     /**
      * How much prose one reply asks the reader to get through.
      *
@@ -694,7 +712,7 @@ function readabilityFindings(
           rule,
           0,
           Math.min(text.length, firstLineEnd(text)),
-          `${words} words of prose, over ${max}.` + (rule.message ? ` ${rule.message}` : ""),
+          `${words} words of prose, over ${max}. Cut at least ${words - max} words.` + (rule.message ? ` ${rule.message}` : ""),
         );
       }
       continue;

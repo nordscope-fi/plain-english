@@ -119,6 +119,13 @@ describe("the plugin's hook files as the directory reads them", () => {
     }
   });
 
+  it("points feedback at the installed ruleset", () => {
+    const path = "skills/plain-english/scripts/core/default-rules.mjs";
+    const bundled = coreFiles().map((file) => readFileSync(resolve(PLUGIN, file), "utf8")).join("\n");
+    expect(bundled).toContain(`Full ruleset: ${path}`);
+    expect(existsSync(resolve(PLUGIN, path))).toBe(true);
+  });
+
   // Held on 0d90eaa: with no web address left, the directory named the
   // checker's `host` field (the mod's model answers) as the way out, and
   // paired it with the parsers' `token` variables. Nothing in the plugin names
@@ -323,10 +330,10 @@ describe("the plugin's hook files as the directory reads them", () => {
         try {
           const result = core.replay(io, (checked: never) => core.hookCheck({
             channel: "docs",
-            payload: { hook_event_name: "PreToolUse", cwd: dir, tool_name: "Write", tool_input: { file_path: resolve(dir, "a.md"), content: "Furthermore, the build is slow." } },
+            payload: { hook_event_name: "PreToolUse", cwd: dir, tool_name: "Write", tool_input: { file_path: resolve(dir, "a.md"), content: "The build is slow — retry." } },
             profile: core.claudeCodeHook, reader: core.claudeCodeChat, io: checked,
           }));
-          expect(result.stdout).toContain("Furthermore");
+          expect(result.stdout).toContain("em-dash");
           expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe("deny");
           break;
         } catch (error) {

@@ -39,13 +39,18 @@ function stdout(args: string[]): string {
 
 beforeAll(() => {
   dir = mkdtempSync(resolve(tmpdir(), "pe-exit-"));
-  writeFileSync(resolve(dir, "blocking.md"), "We leverage a seamless paradigm shift.\n");
+  writeFileSync(resolve(dir, "blocking.md"), "The cache failed — retry.\n");
   writeFileSync(resolve(dir, "warning.md"), "The job silently rewrote the config.\n");
   writeFileSync(resolve(dir, "clean.md"), "The cache holds parsed results for an hour.\n");
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("exit codes with no config", () => {
+  it("keeps file arguments that follow --show-suppressed", () => {
+    expect(stdout(["lint", "--show-suppressed", "blocking.md"])).toContain("em-dash");
+    expect(stdout(["lint", "--show-suppressed", "blocking.md", "clean.md"])).toContain("em-dash");
+  });
+
   it("clean text exits 0", () => {
     expect(run(["lint", "clean.md"])).toBe(0);
   });
@@ -93,7 +98,7 @@ describe("the declared repository self-lint command", () => {
       writeFileSync(resolve(fixture, path), "");
     writeFileSync(resolve(fixture, ".plain-english.yml"), "version: 1\nextends: default\nfailOn: never\n");
     const args = [resolve(root, words[1]!), ...words.slice(2)];
-    for (const [text, code] of [["We leverage this approach.", 1], ["The cache silently expires.", 0], ["The cache expires hourly.", 0]] as const) {
+    for (const [text, code] of [["The cache failed — retry.", 1], ["The cache silently expires.", 0], ["The cache expires hourly.", 0]] as const) {
       writeFileSync(resolve(fixture, "README.md"), text);
       const result = spawnSync(process.execPath, args, { cwd: fixture, encoding: "utf8" });
       expect(result.status, result.stdout + result.stderr).toBe(code);
@@ -355,8 +360,8 @@ describe("lint --paths-from-stdin", () => {
   }
 
   it("reads one path per line, keeping spaces and a leading dash", () => {
-    writeFileSync(resolve(dir, "my notes.md"), "We leverage a seamless paradigm shift.\n");
-    writeFileSync(resolve(dir, "-draft.md"), "We leverage a seamless paradigm shift.\n");
+    writeFileSync(resolve(dir, "my notes.md"), "The cache failed — retry.\n");
+    writeFileSync(resolve(dir, "-draft.md"), "The cache failed — retry.\n");
     const result = lint("my notes.md\n-draft.md\nclean.md\n");
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("my notes.md");

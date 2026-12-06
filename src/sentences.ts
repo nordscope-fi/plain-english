@@ -13,6 +13,7 @@
  */
 
 import { toNlcst } from "mdast-util-to-nlcst";
+import { decodeHTMLStrict } from "entities";
 import { ParseEnglish } from "parse-english";
 import { toString as nlcstToString } from "nlcst-to-string";
 import { VFile } from "vfile";
@@ -62,15 +63,54 @@ function parse(text: string): NlcstNode | null {
 function parseSentences(text: string): NlcstNode | null {
   try {
     const mdast = parseMarkdown(text);
+    const starts: number[] = [];
+    const ends: number[] = [];
+    const escaped = /\\([!-/:-@[-`{-~])|&(?:#(?:\d{1,7}|x[\da-f]{1,6})|[\da-z]{1,31});/giy;
+    walk<NlcstNode>(mdast, (node) => {
+      if (node.type !== "text" || node.value === undefined) return;
+      const start = node.position?.start?.offset;
+      const end = node.position?.end?.offset;
+      if (start == null || end == null || text.slice(start, end) === node.value) return;
+      let at = 0;
+      for (let raw = start; raw < end && at < node.value.length;) {
+        escaped.lastIndex = raw;
+        const token = escaped.exec(text);
+        const decoded = token ? token[1] ?? decodeHTMLStrict(token[0]) : text[raw]!;
+        const width = token && decoded !== token[0] ? token[0].length : 1;
+        const value = width === 1 ? text[raw]! : decoded;
+        // Markdown removes continuation indentation and normalizes newlines.
+        if (/\s/.test(value) && value !== node.value[at]) {
+          raw += width;
+          continue;
+        }
+        for (let i = 0; i < value.length; i++) {
+          starts[start + at + i] = raw;
+          ends[start + at + i + 1] = raw + width;
+        }
+        at += value.length;
+        raw += width;
+      }
+    });
     // A real VFile is required. A duck-typed object with `value` and
     // `toString` is rejected with "mdast-util-to-nlcst expected file".
     //
     // `ignore` keeps blockquotes out of the sentence layer, matching the
     // masker: a quote is someone else's words, so its sentence length and its
     // unexplained terms are not ours to fix.
-    return toNlcst(mdast, new VFile(text), ParseEnglish as never, {
+    const tree = toNlcst(mdast, new VFile(text), ParseEnglish as never, {
       ignore: ["blockquote"],
     }) as unknown as NlcstNode;
+    walk(tree, (node) => {
+      const start = node.position?.start;
+      const end = node.position?.end;
+      if (start?.offset == null || end?.offset == null) return;
+      // Positions can share point objects, so replace them before remapping.
+      node.position = {
+        start: { ...start, offset: starts[start.offset] ?? start.offset },
+        end: { ...end, offset: ends[end.offset] ?? end.offset },
+      };
+    });
+    return tree;
   } catch {
     // A parse failure must never crash the linter. No sentences means no
     // readability findings, which under-reports instead of blocking a write.
@@ -112,6 +152,12 @@ export function jargonTerms(text: string): Term[] {
   const tree = parse(text);
   if (!tree) return [];
 
+  const headings: Array<{ start: number; end: number }> = [];
+  walk<NlcstNode>(parseMarkdown(text), (node) => {
+    const start = node.position?.start?.offset;
+    const end = node.position?.end?.offset;
+    if (node.type === "heading" && start != null && end != null) headings.push({ start, end });
+  });
   const out: Term[] = [];
   let index = -1;
   walk(tree, (sentence) => {
@@ -124,6 +170,7 @@ export function jargonTerms(text: string): Term[] {
       const start = word.position?.start?.offset;
       const end = word.position?.end?.offset;
       if (start == null || end == null) return;
+      if (headings.some((heading) => start >= heading.start && end <= heading.end)) return;
       out.push({ text: value, start, end, sentence: index });
     });
   });

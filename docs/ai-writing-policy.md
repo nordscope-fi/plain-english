@@ -24,37 +24,37 @@ Nothing, by itself. Every finding is reported and the command exits 0, so a labe
 
 ## The rules in force
 
-61 word and punctuation rules, 29 of them blocking, plus 17 sentence shapes judged by a model and 3 readability rules.
+61 word and punctuation rules, 2 of them blocking, plus 17 sentence shapes judged by a model and 4 readability rules.
 
 | Term | Tier | Instead |
 |---|---|---|
 | `em dash (—)` | `block` | No em dashes. Use a comma, parentheses, or a full stop. |
 | `en dash used as a sentence break` | `warn` | An en dash used as a sentence break is the same tell as an em dash. |
-| `furthermore` | `block` | Start the sentence with its own point. |
-| `moreover` | `block` | Start the sentence with its own point. |
-| `in conclusion` | `block` | State the conclusion. Do not announce it. |
-| `it( is/'s) worth (noting/mentioning), it( is/'s) important to (note/understand/remember/consider/mention/highlight/realise/realize/recognise/recognize/emphasise/emphasize/point out/keep in mind/bear in mind)` | `block` | If it is worth noting, note it. |
-| `at the end of the day,` | `block` | Cut the phrase and state the point. |
-| `let's dive in` | `block` | Start with the content. |
+| `furthermore` | `warn` | Start the sentence with its own point. |
+| `moreover` | `warn` | Start the sentence with its own point. |
+| `in conclusion` | `warn` | State the conclusion. Do not announce it. |
+| `it( is/'s) worth (noting/mentioning), it( is/'s) important to (note/understand/remember/consider/mention/highlight/realise/realize/recognise/recognize/emphasise/emphasize/point out/keep in mind/bear in mind)` | `warn` | If it is worth noting, note it. |
+| `at the end of the day,` | `warn` | Cut the phrase and state the point. |
+| `let's dive in` | `warn` | Start with the content. |
 | `div(e/es/ing) into` | `warn` | Usually 'read', 'look at', or just the verb for what you are doing. |
 | `heres the thing` | `warn` | State the thing directly. |
 | `the real question is` | `warn` | Ask the question directly. |
 | `heres what that means in practice` | `warn` | Give the practical effect directly. |
-| `leverag(e/es/ed/ing)` | `block` | Use 'use'. |
-| `utiliz(e/es/ed/ing), utilis(e/es/ed/ing)` | `block` | Use 'use'. |
-| `delv(e/es/ed/ing)` | `block` | Use 'look at', 'read', or 'go through'. |
-| `showcas(e/es/ed/ing)` | `block` | Use 'show'. |
-| `boasts` | `block` | State the number without the verb: 'uptime is 99.9%'. |
+| `leverag(e/es/ed/ing)` | `warn` | Use 'use'. |
+| `utiliz(e/es/ed/ing), utilis(e/es/ed/ing)` | `warn` | Use 'use'. |
+| `delv(e/es/ed/ing)` | `warn` | Use 'look at', 'read', or 'go through'. |
+| `showcas(e/es/ed/ing)` | `warn` | Use 'show'. |
+| `boasts` | `warn` | State the number without the verb: 'uptime is 99.9%'. |
 | `underscor(e/es/ed/ing) (the/that/this/these/those/a/an/how/why/just/again/its/our/their/his/her)` | `warn` | Use 'shows', 'proves', or drop the sentence. |
-| `seamless[ly]` | `block` | Say what actually happens, or cut the word. |
-| `cutting-edge` | `block` | Name the thing that is new. |
+| `seamless[ly]` | `warn` | Say what actually happens, or cut the word. |
+| `cutting-edge` | `warn` | Name the thing that is new. |
 | `holistic[ally]` | `warn` | Say which parts you mean. |
-| `synerg(y/ies/istic/istically)` | `block` | Name the actual benefit. |
-| `paradigm shift` | `block` | Say what changed. |
-| `game-chang(er/ing)` | `block` | Say what it changes. |
-| `unlock (the/your) (potential/power/value/secret/secrets/full)` | `block` | Say what becomes possible. |
-| `elevate your` | `block` | Say what improves. |
-| `in today's (fast-paced/digital/business/competitive/modern)` | `block` | Cut the opener and start with the point. |
+| `synerg(y/ies/istic/istically)` | `warn` | Name the actual benefit. |
+| `paradigm shift` | `warn` | Say what changed. |
+| `game-chang(er/ing)` | `warn` | Say what it changes. |
+| `unlock (the/your) (potential/power/value/secret/secrets/full)` | `warn` | Say what becomes possible. |
+| `elevate your` | `warn` | Say what improves. |
+| `in today's (fast-paced/digital/business/competitive/modern)` | `warn` | Cut the opener and start with the point. |
 | `as an AI, as a large language model` | `block` | Cut it. |
 | `turn......, ...]` | `warn` | Remove the provider's internal citation marker and add a real source link if the claim needs one. |
 | `as of my, in the provided search results` | `warn` | Remove the assistant's service note and state the supported fact or evidence gap. |
@@ -62,7 +62,7 @@ Nothing, by itself. Every finding is reported and the command exits 0, so a labe
 | `silent[ly]` | `warn` | Say what happened and what it affected. |
 | `quietly` | `warn` | Say what happened and what it affected. |
 | `mechanical[ly]` | `warn` | Say what the process actually does. |
-| `load-bearing` | `block` | Say what depends on it. |
+| `load-bearing` | `warn` | Say what depends on it. |
 | `the fact that` | `warn` | Cut it: 'despite the fact that' is 'though'. |
 | `in order to` | `warn` | Use 'to'. |
 | `in terms of` | `warn` | Name the relation, or use 'in' or 'for'. |
@@ -73,13 +73,13 @@ Nothing, by itself. Every finding is reported and the command exits 0, so a labe
 | `not un...` | `warn` | Say what it is: 'not uncommon' is 'common'. |
 | `prior to` | `warn` | Use 'before'. |
 | `with (respect/regard/regards) to` | `warn` | Use 'about', or name the relation. |
-| `(tapestry/testament/indelible mark)` | `block` | Say what happened. A result is not a testament to anything. |
-| `pivotal` | `block` | Say what it changed. |
-| `(vibrant/breathtaking/groundbreaking/stunning/nestled/must-visit)` | `block` | Describe it neutrally, or give the number. |
-| `[ever-](evolving/changing/shifting) (landscape/world/field/environment)` | `block` | Name what changed and when. |
-| `(technology/technological/competitive/digital/business/security/threat/regulatory/marketing) landscape` | `block` | Name the thing that changed, or the competitors. |
-| `deeply-rooted` | `block` | Say where it comes from. |
-| `(a stark reminder\|unwavering commitment\|transformative power\|relentless pursuit\|pav(e/es/ed/ing) the way for [the ]future\|a significant step forward)` | `block` | State what changed or what the evidence shows. |
+| `(tapestry/testament/indelible mark)` | `warn` | Say what happened. A result is not a testament to anything. |
+| `pivotal` | `warn` | Say what it changed. |
+| `(vibrant/breathtaking/groundbreaking/stunning/nestled/must-visit)` | `warn` | Describe it neutrally, or give the number. |
+| `[ever-](evolving/changing/shifting) (landscape/world/field/environment)` | `warn` | Name what changed and when. |
+| `(technology/technological/competitive/digital/business/security/threat/regulatory/marketing) landscape` | `warn` | Name the thing that changed, or the competitors. |
+| `deeply-rooted` | `warn` | Say where it comes from. |
+| `(a stark reminder\|unwavering commitment\|transformative power\|relentless pursuit\|pav(e/es/ed/ing) the way for [the ]future\|a significant step forward)` | `warn` | State what changed or what the evidence shows. |
 | `(provid(e/es/ed/ing)\|offer(s/ed/ing)) [a ]valuable insights, (significant role in shaping\|play[s/ed/ing] [a ](crucial/significant) role), (emphasi(s/z)(e/es/ed/ing)\|highlight[s/ed/ing]) [the ](importance/need/potential)` | `warn` | Name the fact or consequence instead of announcing its importance. |
 | `(the journey begins\|the path ahead\|la(y/id/ys/ying) the groundwork\|mark(s/ed/ing) a turning point\|a significant milestone\|open(s/ed/ing) [up ][a ]new avenues)` | `warn` | Name the next step or the change without turning it into a journey. |
 | `[a ](nuanced/deeper/broad/comprehensive) understanding, [the ]complex interplay, [a ]delicate balance, (shed/sheds/shedding) light on, (particularly noteworthy\|far-reaching implications\|profound implications\|a comprehensive (overview/framework)\|an ongoing dialogue\|stand[s/ing] in stark contrast)` | `warn` | Replace the frame with the specific relationship, finding, or difference. |

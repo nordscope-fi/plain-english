@@ -142,6 +142,9 @@ describe("the rule cannot be silenced by the waiver it is judging", () => {
 });
 
 describe("a directive quoted as documentation is not a waiver", () => {
+  it("ignores one inside inline code", () => {
+    expect(ids("Use \`<!-- plain-english-disable-next-line leverage -->\` here.\nWe leverage it.")).toEqual(["leverage"]);
+  });
   it("ignores one inside a fenced block", () => {
     const text = [
       "How to waive a rule:",
@@ -242,6 +245,16 @@ describe("an allow entry can name the rules it covers", () => {
     // The word rules are matched against the line, so an entry naming one word
     // on it silences all of them. That reach is the whole complaint.
     expect(lintText(LINE, set).findings.map((f) => f.ruleId)).not.toContain("leverage");
+  });
+
+  it("keeps a reason on a scoped allowance", () => {
+    const set = withAllow("version: 1\nallow:\n  - pattern: CRM\n    rules: [unglossed-term]\n    reason: familiar to our readers\n");
+    expect(set.allow[0]?.reason).toBe("familiar to our readers");
+    expect(lintText("The CRM stores records.", set).findings.filter((f) => f.ruleId === "unglossed-term")).toEqual([]);
+  });
+
+  it("rejects a non-text allowance reason", () => {
+    expect(() => withAllow("version: 1\nallow:\n  - pattern: CRM\n    reason: true\n")).toThrow(/reason must be a string/);
   });
 
   it("a scoped entry leaves the other rules alone", () => {

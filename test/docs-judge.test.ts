@@ -112,6 +112,9 @@ describe("the docs command hook judges below the size threshold and skips above 
     const { stdout, called } = runHook(payload(CLEAN_LINE), { withClaude: true });
     expect(called).toBe(true);
     expect(stdout).toContain("Lead with the point.");
+    const reason = JSON.parse(stdout).hookSpecificOutput.permissionDecisionReason;
+    expect(reason).toMatch(/^plain-english docs check:/);
+    expect(reason).toContain("https://github.com/nordscope-fi/plain-english/blob/main/docs/writing-style.md");
   });
 
   judgeRuns("does not request a model when the project chooses local-only checks", () => {
@@ -192,8 +195,8 @@ describe("the docs command hook judges below the size threshold and skips above 
     const fake = readFileSync(resolve(binDir, "claude"), "utf8");
     writeFileSync(resolve(binDir, "vibe"), fake + `\nprintf 'VIBE_INCLUDE_PROJECT_CONTEXT=%s\\n' "$VIBE_INCLUDE_PROJECT_CONTEXT" >> "${sentinel}"\nprintf 'VIBE_SYSTEM_PROMPT_ID=%s\\n' "$VIBE_SYSTEM_PROMPT_ID" >> "${sentinel}"\n`);
     chmodSync(resolve(binDir, "vibe"), 0o755);
-    expect(runHook(payload(CLEAN_LINE), { withClaude: true, agent: "vibe", event: "post" }).called).toBe(false);
-    const optIn = { withClaude: true, agent: "vibe", event: "post", extraEnv: { PLAIN_ENGLISH_VIBE_JUDGE: "1" } };
+    expect(runHook(payload(CLEAN_LINE), { withClaude: true, agent: "vibe", event: "pre" }).called).toBe(false);
+    const optIn = { withClaude: true, agent: "vibe", event: "pre", extraEnv: { PLAIN_ENGLISH_VIBE_JUDGE: "1" } };
     expect(runHook(payload(CLEAN_LINE), optIn).called).toBe(true);
     expect(readFileSync(sentinel, "utf8")).toContain("VIBE_INCLUDE_PROJECT_CONTEXT=false");
     expect(readFileSync(sentinel, "utf8")).toContain("VIBE_SYSTEM_PROMPT_ID=minimal");
@@ -226,10 +229,10 @@ describe("the docs command hook judges below the size threshold and skips above 
   it("fails open when claude is absent, and the deterministic pass still catches a banned term", () => {
     const clean = runHook(payload(CLEAN_LINE), { withClaude: false });
     expect(clean.stdout).toBe("");
-    const banned = runHook(payload("We leverage a seamless paradigm shift.\n"), {
+    const banned = runHook(payload("The cache failed — retry.\n"), {
       withClaude: false,
     });
-    expect(banned.stdout).toContain("leverage");
+    expect(banned.stdout).toContain("em-dash");
   });
 });
 
