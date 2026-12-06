@@ -20,7 +20,7 @@ function launch(args, native = false) {
   const stdout = result.stdout.trim();
   let envelope;
   try { envelope = JSON.parse(stdout); } catch {}
-  const text = envelope?.type === 'result' ? envelope.result : stdout;
+  const text = (envelope?.type === 'result' ? envelope.result : stdout).replace(/^synthetic-judgeprobe: /, '');
   let answer;
   try { answer = JSON.parse(text); } catch {}
   return { elapsedMs: Date.now() - started, answer, text, envelope };
