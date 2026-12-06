@@ -65,10 +65,9 @@ const STARTER_CONFIG = `# Project config for plain-english.
 version: 1
 extends: default
 
-# Findings are reported and the run still exits 0. Set this to "error" to make
-# blocking findings fail the build and refuse the write, or "warn" to fail on
-# warnings too.
-failOn: never
+# File lint reports findings and exits 0. Markdown hooks refuse errors so the
+# agent can rewrite. Set failOn: never for advisory Markdown writes, "error" to
+# fail file lint on errors too, or "warn" to fail both checks on warnings.
 
 # Extra model checks can send prose through your configured provider.
 # Set modelChecks: false to use only local pattern checks.

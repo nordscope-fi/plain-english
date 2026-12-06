@@ -23,21 +23,11 @@ A skill loads only when the request fits, so an ordinary question may not load i
 
 The plugin checks writes and completed replies. Select **Plain English** under `/config` > **Output style** for writing guidance, then start a new session. Brief and full styles are also included. The bundled **writing-a-document** skill supplies document guidance when Claude invokes it.
 
-1. **A save is questioned.** Claude tries to save `notes.md` opening with `Furthermore, the build is slow.` Before the file is written, a dialog headed `Prose check` opens:
-
-   ```text
-   plain-english found one passage in notes.md that breaks its rules:
-
-   line 1: "Furthermore" (furthermore) Start the sentence with its own point.
-
-   Refusing hands Claude the findings and a way to fix each. Save the file as it is?
-   ```
-
-   Two answers: save it as it is, or refuse so Claude rewrites. A refusal hands Claude the finding and the ways to resolve it, and Claude rewrites. With `failOn: error` in the project config there is no dialog: the save is refused outright and Claude reads the finding.
+1. **A save is refused for a rewrite.** Claude tries to save `notes.md` containing `The build is slow — the cache is cold.` The checker refuses the save and returns the quoted passage with its rewrite hint. Claude revises the sentence and tries again. Set `failOn: never` in the project config to ask before an advisory save.
 2. **A reply is held.** Claude ends a turn with a reply over the length limit, or one carrying a stock phrase. The turn does not end. Claude reads the finding and answers again, once.
-3. **A commit message is questioned the same way.** `git commit -m "Leverage the new cache"` waits on the dialog, which names the commit message and quotes `"leverage" (leverage) Use 'use'.` Under `failOn: error` the command is refused and Claude commits with a plainer message.
+3. **A commit message is questioned.** A message containing an error finding opens a dialog. Set `failOn: error` to refuse message findings outright.
 
-The example sentences above sit in code spans and a code block so this file passes its own check.
+The example sentence above sits in a code span so this file passes its own check.
 
 Commands you run yourself:
 
@@ -136,7 +126,7 @@ The same checker is published on npm with a signed record of the GitHub build th
 
 ## Configuration
 
-The checker reads `.plain-english.yml` in the project as it does everywhere else. With no file, a finding is advisory and the mod asks before the write. To make findings refuse outright, set `failOn: error` there. Chat has its own setting and blocks errors by default. Set `chat.failOn: never` to report chat findings without holding the reply. Extra model checks follow `modelChecks`: `false` disables them, `true` enables them, and omission retains the Claude Code default. The [adoption guide](https://github.com/nordscope-fi/plain-english/blob/main/docs/adopting.md#3-write-a-project-config) walks through the file, and the [vocabulary section](https://github.com/nordscope-fi/plain-english#configure-project-vocabulary) of the main README covers project terms.
+The checker reads `.plain-english.yml` in the project as it does everywhere else. With no file or no `failOn` setting, Markdown error findings refuse the write so Claude can rewrite. Message findings are advisory and ask before saving. Set `failOn: never` to make Markdown writes advisory too, `failOn: error` to refuse message errors too, or `failOn: warn` to refuse warnings. Chat has its own setting and blocks errors by default. Set `chat.failOn: never` to report chat findings without holding the reply. Extra model checks follow `modelChecks`: `false` disables them, `true` enables them, and omission retains the Claude Code default. The [adoption guide](https://github.com/nordscope-fi/plain-english/blob/main/docs/adopting.md#3-write-a-project-config) walks through the file, and the [vocabulary section](https://github.com/nordscope-fi/plain-english#configure-project-vocabulary) of the main README covers project terms.
 
 ## When it misfires
 

@@ -85,7 +85,21 @@ describe("the host model route for write checks", () => {
     ] }));
     expect(called).toBe(false);
     expect(stdout).toContain("Say how long the results stay valid.");
-    expect(stdout).toContain('"permissionDecision":"ask"');
+    expect(stdout).toContain('"permissionDecision":"deny"');
+  });
+
+  it("refuses a semantic Markdown finding carried by the shell hook", () => {
+    const input = (model?: { deadline?: number; answers: Answer[] }) => JSON.stringify({
+      hook_event_name: "PreToolUse", tool_name: "Bash", cwd: dir,
+      tool_input: { command: `printf '%s' '${CLEAN_LINE.trim()}' > note.md` },
+      ...(model ? { plainEnglishModel: model } : {}),
+    });
+    const asked = request(runHook(input(), { channel: "github" }).stdout);
+    const { stdout } = runHook(input({ deadline: asked.deadline, answers: [
+      { key: asked.key, text: '{"ok": false, "reason": "Name the cache owner."}' },
+    ] }), { channel: "github" });
+    expect(stdout).toContain('"permissionDecision":"deny"');
+    expect(stdout).toContain("Name the cache owner.");
   });
 
   it("asks again when an answer belongs to a different question", () => {
