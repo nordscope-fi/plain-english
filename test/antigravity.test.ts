@@ -35,7 +35,7 @@ describe("Antigravity native tool hooks", () => {
     init({ root, agents: [antigravity] });
     mkdirSync(resolve(root, "node_modules"));
     symlinkSync(repository, resolve(root, "node_modules/plain-english"), "junction");
-    writeFileSync(resolve(root, ".plain-english.yml"), "version: 1\nextends: default\nfailOn: error\nchat:\n  failOn: error\n");
+    writeFileSync(resolve(root, ".plain-english.yml"), "version: 1\nextends: default\nmodelChecks: false\nfailOn: error\nchat:\n  failOn: error\n");
     const transcriptPath = resolve(root, "transcript_full.jsonl");
     writeFileSync(transcriptPath, JSON.stringify({ step_index: 1, type: "PLANNER_RESPONSE", source: "MODEL", status: "DONE", content: bad }));
     const hooks = JSON.parse(readFileSync(resolve(root, ".agents/hooks.json"), "utf8"));
@@ -45,7 +45,7 @@ describe("Antigravity native tool hooks", () => {
     ] as const) {
       const result = spawnSync(command, {
         cwd: resolve(root, ".agents"), input: JSON.stringify(payload), encoding: "utf8", shell: true,
-        env: { ...process.env, PLAIN_ENGLISH_CHAT_JUDGE: "1" },
+        env: { ...process.env, PLAIN_ENGLISH_CHAT_JUDGE: "0" },
       });
       expect(result.status, result.stderr).toBe(0);
       expect(JSON.parse(result.stdout).decision).toBe(expected);

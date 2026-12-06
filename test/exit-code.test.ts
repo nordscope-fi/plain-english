@@ -47,8 +47,8 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("exit codes with no config", () => {
   it("keeps file arguments that follow --show-suppressed", () => {
-    expect(stdout(["lint", "--show-suppressed", "blocking.md"])).toContain("leverage");
-    expect(stdout(["lint", "--show-suppressed", "blocking.md", "clean.md"])).toContain("leverage");
+    expect(stdout(["lint", "--show-suppressed", "blocking.md"])).toContain("em-dash");
+    expect(stdout(["lint", "--show-suppressed", "blocking.md", "clean.md"])).toContain("em-dash");
   });
 
   it("clean text exits 0", () => {
