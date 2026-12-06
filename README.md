@@ -139,8 +139,10 @@ the pattern results in force.
 
 ## What it ignores
 
-The scanner removes code, frontmatter, blockquotes, link targets, and tables before it
-checks prose. A code sample that contains a banned word will not produce a finding.
+The scanner skips code, frontmatter, blockquotes, link targets, and tables before it
+checks prose. Quotation marks leave words in the check. When naming a word in an
+editing note, use inline code, as in "Replace `seamless` with the setup steps."
+Use blockquotes for source quotations and regular paragraphs for prose you want checked.
 
 Rules also include exceptions for valid technical uses. For example, a financial term
 can pass while the same word used as a vague business verb can fail.
