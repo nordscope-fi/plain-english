@@ -12,11 +12,12 @@ import {
   blankLine,
   classifyCharacter,
   combineExtensions,
+  decodeString,
   fromMarkdown,
   normalizeIdentifier,
   resolveAll,
   splice
-} from "./chunk-IKH6G3OL.mjs";
+} from "./chunk-E7KH52C5.mjs";
 import {
   affixSymbol,
   digitStart,
@@ -4194,18 +4195,47 @@ function parse3(text2) {
 }
 function parseSentences(text2) {
   try {
-    const mdast = structuredClone(parseMarkdown(text2));
+    const mdast = parseMarkdown(text2);
+    const starts = [];
+    const ends = [];
+    const escaped = /\\([!-/:-@[-`{-~])|&(?:#(?:\d{1,7}|x[\da-f]{1,6})|[\da-z]{1,31});/giy;
     walk(mdast, (node) => {
-      if (node.type !== "text") return;
+      if (node.type !== "text" || node.value === void 0) return;
       const start = node.position?.start?.offset;
       const end = node.position?.end?.offset;
-      if (start == null || end == null) return;
-      const raw = text2.slice(start, end);
-      if (raw.replace(/(\r?\n)[ \t]+/g, "$1") === node.value) node.value = raw;
+      if (start == null || end == null || text2.slice(start, end) === node.value) return;
+      let at = 0;
+      for (let raw = start; raw < end && at < node.value.length; ) {
+        escaped.lastIndex = raw;
+        const token = escaped.exec(text2);
+        const decoded = token ? token[1] ?? decodeString(token[0]) : text2[raw];
+        const width = token && decoded !== token[0] ? token[0].length : 1;
+        const value2 = width === 1 ? text2[raw] : decoded;
+        if (/\s/.test(value2) && value2 !== node.value[at]) {
+          raw += width;
+          continue;
+        }
+        for (let i = 0; i < value2.length; i++) {
+          starts[start + at + i] = raw;
+          ends[start + at + i + 1] = raw + width;
+        }
+        at += value2.length;
+        raw += width;
+      }
     });
-    return toNlcst(mdast, new VFile(text2), ParseEnglish, {
+    const tree = toNlcst(mdast, new VFile(text2), ParseEnglish, {
       ignore: ["blockquote"]
     });
+    walk(tree, (node) => {
+      const start = node.position?.start;
+      const end = node.position?.end;
+      if (start?.offset == null || end?.offset == null) return;
+      node.position = {
+        start: { ...start, offset: starts[start.offset] ?? start.offset },
+        end: { ...end, offset: ends[end.offset] ?? end.offset }
+      };
+    });
+    return tree;
   } catch {
     return null;
   }

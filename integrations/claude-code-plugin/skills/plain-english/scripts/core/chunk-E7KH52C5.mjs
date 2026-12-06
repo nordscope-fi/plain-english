@@ -4634,5 +4634,6 @@ export {
   classifyCharacter,
   resolveAll,
   blankLine,
+  decodeString,
   fromMarkdown
 };
