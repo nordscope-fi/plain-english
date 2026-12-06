@@ -451,6 +451,8 @@ export interface RuleSet {
  * skip.
  */
 export interface AllowEntry {
+  /** Why this vocabulary is allowed. */
+  reason?: string;
   /** Regex, matched case-insensitively. */
   pattern: string;
   /** Rule ids this entry silences. Absent or empty means every rule. */
@@ -510,7 +512,7 @@ function asStringArray(v: unknown, where: string): string[] {
   });
 }
 
-const ALLOW_FIELDS = new Set(["pattern", "rules", "semantic"]);
+const ALLOW_FIELDS = new Set(["pattern", "rules", "semantic", "reason"]);
 
 function readProvenance(v: unknown, where: string): Provenance | undefined {
   if (v === undefined) return undefined;
@@ -559,6 +561,10 @@ function readAllow(v: unknown): AllowEntry[] {
       throw new RuleError(`allow[${i}].pattern must be a string`);
     }
     const out: AllowEntry = { pattern: e["pattern"] };
+    if (e["reason"] !== undefined) {
+      if (typeof e["reason"] !== "string") throw new RuleError(`allow[${i}].reason must be a string`);
+      out.reason = e["reason"];
+    }
     if (e["rules"] !== undefined) {
       out.rules = asStringArray(e["rules"], `allow[${i}].rules`);
     }
