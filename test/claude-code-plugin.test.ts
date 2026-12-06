@@ -33,7 +33,7 @@ function json(path: string): Record<string, unknown> {
  */
 describe("the plugin's hook files as the directory reads them", () => {
   // Control characters, zero-width and direction marks, line and paragraph separators, byte-order mark.
-  const INVISIBLE = new RegExp("[\\^@-\\^H\\u000B\\^L\\^N-\\^_\\u007F\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u2064\\uFEFF]");
+  const INVISIBLE = new RegExp("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u2064\\uFEFF]");
   const CORE_PATH = "skills/plain-english/scripts/core";
   const CORE = resolve(PLUGIN, CORE_PATH);
   const coreFiles = () => readdirSync(CORE).filter((name) => name.endsWith(".mjs")).map((name) => `${CORE_PATH}/${name}`);
@@ -690,7 +690,6 @@ describe("the plain-english skill as chat receives it", () => {
   });
 });
 
-
 describe("the text-only Claude directory edition", () => {
   const directory = resolve(ROOT, "integrations/claude-directory-plugin");
 
@@ -703,7 +702,7 @@ describe("the text-only Claude directory edition", () => {
     for (const key of ["hooks", "mcpServers", "lspServers", "bin", "commands", "agents"]) {
       expect(manifest[key], key).toBeUndefined();
     }
-    for (const path of ["README.md", "LICENSE", "skills/plain-english/SKILL.md"]) {
+    for (const path of ["README.md", "LICENSE", "skills/plain-english/SKILL.md", ".claude-plugin/icon.png"]) {
       expect(existsSync(resolve(directory, path)), path).toBe(true);
     }
     const license = readFileSync(resolve(directory, "LICENSE"), "utf8");
