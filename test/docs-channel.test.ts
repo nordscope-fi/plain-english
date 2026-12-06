@@ -48,7 +48,7 @@ describe("the generated skill", () => {
   it("leaves checking to the Claude Code hooks", () => {
     expect(skill).not.toContain("run `npx plain-english lint <file>`");
     expect(skill).toContain("hooks check writes automatically");
-    expect(skill).toContain("unless it changes the outcome");
+    expect(skill).toMatch(/unless it changes\s+the outcome/);
   });
 
   it("carries every docs rule", () => {
