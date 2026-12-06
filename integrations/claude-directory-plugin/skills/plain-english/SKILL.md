@@ -19,6 +19,8 @@ to take it. Preserve facts and qualifications. Explain unfamiliar terms
 when they first appear. When asked for a review, quote each passage you
 would change and explain the edit.
 
+No em dashes. Use a comma, parentheses, or a full stop.
+
 # Rules for replies
 
 ## What this applies to
