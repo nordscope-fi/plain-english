@@ -10,7 +10,7 @@ export const register: Register = on => {
     if (e.args.trim() === 'ready') return { text: JSON.stringify({ ready: true }) }
     const model = await $.session.model()
     const started = Date.now()
-    const reply = await $.model.complete({ model, prompt: fixture.prompt, maxTokens: 512, timeoutMs: 30000 })
+    const reply = await $.model.complete({ model, prompt: fixture.prompt, timeoutMs: 25000 })
     return { text: JSON.stringify({
       route: 'host', model: String(model), elapsedMs: Date.now() - started,
       answered: reply.isAnswered,
