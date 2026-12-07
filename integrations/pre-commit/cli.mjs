@@ -42899,14 +42899,21 @@ function scanRepo(root, ruleset, options = {}) {
   waivers.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line);
   return { waivers, agents: detectAgents(root) };
 }
-function consequence(ruleset) {
-  if (ruleset.failOn === "error") {
-    return "A blocking finding fails the build, and an agent hook refuses the write. A warning is reported and the command still exits 0.";
-  }
-  if (ruleset.failOn === "warn") {
-    return "Every finding, warnings included, fails the build, and an agent hook refuses the write. This is the strictest setting available.";
-  }
-  return "Nothing, by itself. Every finding is reported and the command exits 0, so a label reading `block` names the rule's tier and not the outcome. Blocking is opt-in: set `failOn: error` in `.plain-english.yml` to make it real.";
+function consequences(lint, markdown) {
+  const lintResult = {
+    never: "reports findings and exits 0.",
+    error: "exits 1 for error findings and reports warnings.",
+    warn: "exits 1 for warnings and errors."
+  };
+  const markdownResult = {
+    never: "report findings as advice.",
+    error: "refuse writes with error findings where the agent supports blocking.",
+    warn: "refuse writes with warnings or errors where the agent supports blocking."
+  };
+  return [
+    `- Standalone lint ${lintResult[lint]}`,
+    `- Markdown write hooks ${markdownResult[markdown]}`
+  ];
 }
 function plural(n, word2) {
   return n === 1 ? word2 : `${word2}s`;
@@ -42936,13 +42943,13 @@ function DEFAULTS() {
   cached ??= loadDefault();
   return cached;
 }
-function renderPolicy(ruleset, scan) {
+function renderPolicy(ruleset, scan, markdownFailOn = ruleset.failOn) {
   const out = [];
   out.push(BANNER2, "");
   out.push("# AI writing policy", "");
   out.push("What this repository checks in text that other people read, and what it does about a finding. Generated from the ruleset and `.plain-english.yml` by `plain-english policy`, so it cannot drift from the configuration it describes.", "");
   out.push("## What a finding does here", "");
-  out.push(consequence(ruleset), "");
+  out.push(...consequences(ruleset.failOn, markdownFailOn), "");
   out.push("## Where it runs", "");
   if (!scan.agents.length) {
     out.push("No agent hooks were detected. The command-line linter is the only channel, and it runs when somebody runs it.", "");
@@ -43046,7 +43053,7 @@ function renderPolicy(ruleset, scan) {
     out.push(`| ${a.id} | ${state} | ${gated && a.installed ? "yes" : "no"} |`);
   }
   out.push("");
-  out.push("An output style shapes a reply before it exists and cannot be measured. A stop hook reads the finished reply and can hand a finding back to the model, which is the closest thing to a gate this channel has. Under `failOn: never` it reports and holds up nothing.", "");
+  out.push("An output style shapes a reply before it exists and cannot be measured. A stop hook reads the finished reply and can hand a finding back to the model, which is the closest thing to a gate this channel has. Under `chat.failOn: never` it reports and holds up nothing.", "");
   out.push("A style reaches the main conversation and a fork, which inherits the parent's system prompt. It does not reach a subagent, which runs its own. Where the table above says a chat gate is installed, the subagent gap is covered by that instead.", "");
   out.push("`plain-english lint --chat` reads what was actually said, from the transcripts each agent writes locally, and splits the rate by main loop against subagent. It is local only: a transcript holds whatever passed through a tool.", "");
   out.push(`The ${ruleset.structures.length} sentence shapes need a model to judge them, so they are checked by Claude Code's prompt hooks and by Vibe's optional local judge. For Copilot, Codex, Cursor, Gemini and Qwen they are guidance in \`AGENTS.md\`; no runtime model judge is installed.`, "");
@@ -43816,7 +43823,8 @@ function cmdPolicy(args) {
   const out = resolve16(root, String(args.flags["out"] ?? "docs/ai-writing-policy.md"));
   const set = resolveRuleSet(root);
   const where = relative5(root, out) || out;
-  const content3 = renderPolicy(set, scanRepo(root, set, { skip: [toPosix(where)] }));
+  const markdownFailOn = resolveRuleSet(root, nodeIo, "error").failOn;
+  const content3 = renderPolicy(set, scanRepo(root, set, { skip: [toPosix(where)] }), markdownFailOn);
   if (args.flags["check"]) {
     if (!existsSync14(out)) {
       process.stderr.write(`plain-english: ${where} does not exist. Run \`plain-english policy\`.

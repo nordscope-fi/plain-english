@@ -89,7 +89,7 @@ See `examples/revops.yml` for a filled-in example.
 ## 4. Turn it on in CI before turning it on locally
 
 ```yaml
-- uses: nordscope-fi/plain-english/integrations/github-action@v2.0.0
+- uses: nordscope-fi/plain-english/integrations/github-action@v2.0.1
   with:
     paths: docs README.md
     fail-on: warn      # start loud, tighten later
@@ -112,7 +112,7 @@ For git, whatever your agent:
 ```yaml
 repos:
   - repo: https://github.com/nordscope-fi/plain-english
-    rev: v2.0.0
+    rev: v2.0.1
     hooks:
       - id: plain-english
       - id: plain-english-commit-msg

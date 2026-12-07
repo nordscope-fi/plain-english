@@ -188,7 +188,7 @@ pass `--paths-from-stdin` and give it one path per line on standard input.
 ### GitHub Actions
 
 ```yaml
-- uses: nordscope-fi/plain-english/integrations/github-action@v2.0.0
+- uses: nordscope-fi/plain-english/integrations/github-action@v2.0.1
   with:
     paths: docs README.md
     fail-on: error
@@ -205,7 +205,7 @@ If the repository already uses [pre-commit](https://pre-commit.com), add:
 ```yaml
 repos:
   - repo: https://github.com/nordscope-fi/plain-english
-    rev: v2.0.0
+    rev: v2.0.1
     hooks:
       - id: plain-english
       - id: plain-english-commit-msg

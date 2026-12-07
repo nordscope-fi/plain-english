@@ -7,7 +7,8 @@ What this repository checks in text that other people read, and what it does abo
 
 ## What a finding does here
 
-Nothing, by itself. Every finding is reported and the command exits 0, so a label reading `block` names the rule's tier and not the outcome. Blocking is opt-in: set `failOn: error` in `.plain-english.yml` to make it real.
+- Standalone lint reports findings and exits 0.
+- Markdown write hooks report findings as advice.
 
 ## Where it runs
 
@@ -125,7 +126,7 @@ This section used to say that a chat reply is not a tool call, so nothing sees o
 | antigravity | on the stop events | yes |
 | qwen | on the stop events | yes |
 
-An output style shapes a reply before it exists and cannot be measured. A stop hook reads the finished reply and can hand a finding back to the model, which is the closest thing to a gate this channel has. Under `failOn: never` it reports and holds up nothing.
+An output style shapes a reply before it exists and cannot be measured. A stop hook reads the finished reply and can hand a finding back to the model, which is the closest thing to a gate this channel has. Under `chat.failOn: never` it reports and holds up nothing.
 
 A style reaches the main conversation and a fork, which inherits the parent's system prompt. It does not reach a subagent, which runs its own. Where the table above says a chat gate is installed, the subagent gap is covered by that instead.
 
