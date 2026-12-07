@@ -557,7 +557,8 @@ function cmdPolicy(args: Args): number {
   // waiver on every run and `--check` would never settle. `scanRepo` keys on
   // forward slashes, and `relative` gives backslashes on Windows, so the skip
   // has to be normalised or it matches nothing there.
-  const content = renderPolicy(set, scanRepo(root, set, { skip: [toPosix(where)] }));
+  const markdownFailOn = resolveRuleSet(root, nodeIo, "error").failOn;
+  const content = renderPolicy(set, scanRepo(root, set, { skip: [toPosix(where)] }), markdownFailOn);
 
   if (args.flags["check"]) {
     if (!existsSync(out)) {

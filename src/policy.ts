@@ -190,25 +190,22 @@ export function scanRepo(root: string, ruleset: RuleSet, options: ScanOptions = 
   return { waivers, agents: detectAgents(root) };
 }
 
-/** What a finding actually causes, in the words of the setting that causes it. */
-function consequence(ruleset: RuleSet): string {
-  if (ruleset.failOn === "error") {
-    return (
-      "A blocking finding fails the build, and an agent hook refuses the write. A warning " +
-      "is reported and the command still exits 0."
-    );
-  }
-  if (ruleset.failOn === "warn") {
-    return (
-      "Every finding, warnings included, fails the build, and an agent hook refuses the " +
-      "write. This is the strictest setting available."
-    );
-  }
-  return (
-    "Nothing, by itself. Every finding is reported and the command exits 0, so a label " +
-    "reading `block` names the rule's tier and not the outcome. Blocking is opt-in: set " +
-    "`failOn: error` in `.plain-english.yml` to make it real."
-  );
+/** What each check does with a finding at the resolved threshold. */
+function consequences(lint: RuleSet["failOn"], markdown: RuleSet["failOn"]): string[] {
+  const lintResult = {
+    never: "reports findings and exits 0.",
+    error: "exits 1 for error findings and reports warnings.",
+    warn: "exits 1 for warnings and errors.",
+  };
+  const markdownResult = {
+    never: "report findings as advice.",
+    error: "refuse writes with error findings where the agent supports blocking.",
+    warn: "refuse writes with warnings or errors where the agent supports blocking.",
+  };
+  return [
+    `- Standalone lint ${lintResult[lint]}`,
+    `- Markdown write hooks ${markdownResult[markdown]}`,
+  ];
 }
 
 function plural(n: number, word: string): string {
@@ -247,8 +244,12 @@ function DEFAULTS(): RuleSet {
   return cached;
 }
 
-/** The policy document. Pure: every fact comes from `ruleset` or `scan`. */
-export function renderPolicy(ruleset: RuleSet, scan: PolicyScan): string {
+/** The policy document for the resolved project settings. */
+export function renderPolicy(
+  ruleset: RuleSet,
+  scan: PolicyScan,
+  markdownFailOn = ruleset.failOn,
+): string {
   const out: string[] = [];
   out.push(BANNER, "");
   out.push("# AI writing policy", "");
@@ -260,7 +261,7 @@ export function renderPolicy(ruleset: RuleSet, scan: PolicyScan): string {
   );
 
   out.push("## What a finding does here", "");
-  out.push(consequence(ruleset), "");
+  out.push(...consequences(ruleset.failOn, markdownFailOn), "");
 
   out.push("## Where it runs", "");
   if (!scan.agents.length) {
@@ -413,7 +414,7 @@ export function renderPolicy(ruleset: RuleSet, scan: PolicyScan): string {
   out.push(
     "An output style shapes a reply before it exists and cannot be measured. A stop hook " +
       "reads the finished reply and can hand a finding back to the model, which is the " +
-      "closest thing to a gate this channel has. Under `failOn: never` it reports and " +
+      "closest thing to a gate this channel has. Under `chat.failOn: never` it reports and " +
       "holds up nothing.",
     "",
   );

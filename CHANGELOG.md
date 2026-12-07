@@ -4,6 +4,11 @@ Notable changes to this project. Format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-07
+### Fixed
+
+- Generated writing policies report the actual thresholds for standalone lint and agent Markdown writes separately.
+
 ## [2.0.0] - 2026-12-06
 ### Changed
 
@@ -847,7 +852,8 @@ Supersedes 0.1.1, which was tagged but never published.
 - Suppression directives are read from a view with code fences blanked, so an example directive in the documentation is no longer live. The generated style guide was disabling itself.
 - CI jobs build before running the CLI.
 
-[Unreleased]: https://github.com/nordscope-fi/plain-english/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/nordscope-fi/plain-english/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/nordscope-fi/plain-english/releases/tag/v2.0.1
 [2.0.0]: https://github.com/nordscope-fi/plain-english/releases/tag/v2.0.0
 [1.17.5]: https://github.com/nordscope-fi/plain-english/releases/tag/v1.17.5
 [1.17.4]: https://github.com/nordscope-fi/plain-english/releases/tag/v1.17.4

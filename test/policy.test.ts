@@ -27,17 +27,25 @@ function defaults(): RuleSet {
 }
 
 describe("what a finding does here", () => {
-  it("says a finding changes nothing under the advisory default", () => {
+  it("describes advisory findings", () => {
     const doc = renderPolicy({ ...defaults(), failOn: "never" }, emptyScan());
 
-    expect(doc).toContain("exits 0");
-    expect(doc).not.toContain("fails the build");
+    expect(doc).toContain("Standalone lint reports findings and exits 0.");
+    expect(doc).toContain("Markdown write hooks report findings as advice.");
   });
 
-  it("says the build fails once failOn is error", () => {
+  it("describes the error threshold", () => {
     const doc = renderPolicy({ ...defaults(), failOn: "error" }, emptyScan());
 
-    expect(doc).toContain("fails the build");
+    expect(doc).toContain("Standalone lint exits 1 for error findings");
+    expect(doc).toContain("Markdown write hooks refuse writes with error findings");
+  });
+
+  it("describes the warning threshold", () => {
+    const doc = renderPolicy({ ...defaults(), failOn: "warn" }, emptyScan());
+
+    expect(doc).toContain("Standalone lint exits 1 for warnings and errors.");
+    expect(doc).toContain("Markdown write hooks refuse writes with warnings or errors");
   });
 });
 
@@ -316,6 +324,20 @@ describe("the policy command", () => {
       return { code: err.status ?? -1, err: String(err.stderr ?? "") };
     }
   }
+
+  it.each([
+    { config: "", markdown: "refuse writes with error findings" },
+    { config: "version: 1\nextends: default\n", markdown: "refuse writes with error findings" },
+    { config: "version: 1\nextends: default\nfailOn: never\n", markdown: "report findings as advice" },
+  ])("separates CLI and Markdown defaults for config $config", ({ config, markdown }) => {
+    const root = repo();
+    if (config) writeFileSync(resolve(root, ".plain-english.yml"), config);
+
+    expect(run(root, ["policy"]).code).toBe(0);
+    const policy = readFileSync(resolve(root, "docs", "ai-writing-policy.md"), "utf8");
+    expect(policy).toContain("Standalone lint reports findings and exits 0.");
+    expect(policy).toContain(`Markdown write hooks ${markdown}`);
+  });
 
   it("writes the document, then agrees with itself", () => {
     const root = repo();
