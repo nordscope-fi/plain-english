@@ -18,7 +18,11 @@ The mechanism matters: detectors key on restricted lexical diversity and simpler
 
 This tool is a word-list linter and not a statistical detector, so the numbers do not transfer directly. The exposure is the same in kind. Formal, structured, high-register English is what many non-native professional writers are taught, and it is also what reads as machine-written to these rules.
 
-**What we do about it:** findings are warnings by default, and the run exits 0. Blocking is something a project opts into for itself. If you turn blocking on in a repo with contributors writing in a second language, you have made a decision on their behalf.
+Most word rules report warnings. The standalone `plain-english lint` command
+reports findings and exits 0 by default. Agent hooks that can block Markdown
+writes refuse error findings by default so the agent can rewrite. If your
+team wants to review those findings before enforcing them, set `failOn: never`
+for advisory document checks. [Adoption guide](adopting.md#3-write-a-project-config)
 
 ## "delve" is somebody's ordinary vocabulary
 
